@@ -2,7 +2,7 @@
 // @name         Steam Bokdol Enhancer
 // @name:ko      스팀 복돌 인핸서
 // @namespace    https://github.com/rule34kr/script-vault
-// @version      5.25
+// @version      5.26
 // @updateURL    https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @downloadURL  https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @description     Enhances the Steam Store with interactive game highlighting and a dedicated library for managing marked games. Browse your collection with search, sorting, filters, tag selection, and franchise grouping. Retrieve game details, prices, images, release dates, platforms, developers, and review scores through the Steam Web API. Includes local and cloud backup, restore, and automatic backup support.
@@ -862,6 +862,7 @@
     let highlightedGames = GM_getValue("highlightedGames", {});
     const GAME_ADDED_AT_STORAGE_KEY = 'crackedGameAddedAt';
     const BACKUP_ADDED_AT_PROPERTY = '__crackedGameAddedAt';
+    const BACKUP_CUSTOM_NAMES_PROPERTY = '__crackedGameCustomNames';
     let gameAddedAt = GM_getValue(GAME_ADDED_AT_STORAGE_KEY, {});
     if (!gameAddedAt || typeof gameAddedAt !== 'object' || Array.isArray(gameAddedAt)) {
         gameAddedAt = {};
@@ -2806,6 +2807,14 @@
     function getBackupGameData() {
         const snapshot = { ...(highlightedGames || {}) };
         Object.keys(pendingUnmarkGames).forEach(appId => delete snapshot[appId]);
+        const customNames = {};
+        Object.keys(snapshot).forEach(appId => {
+            const customName = gameMetadataCache[appId] && gameMetadataCache[appId].customName;
+            if (typeof customName === 'string' && customName.trim()) {
+                customNames[appId] = customName.trim();
+            }
+        });
+        snapshot[BACKUP_CUSTOM_NAMES_PROPERTY] = customNames;
         return snapshot;
     }
 
@@ -2859,6 +2868,18 @@
         return normalized;
     }
 
+    function normalizeCustomGameNames(data, games = normalizeGameData(data)) {
+        const rawNames = data && data[BACKUP_CUSTOM_NAMES_PROPERTY] &&
+            typeof data[BACKUP_CUSTOM_NAMES_PROPERTY] === 'object' && !Array.isArray(data[BACKUP_CUSTOM_NAMES_PROPERTY])
+            ? data[BACKUP_CUSTOM_NAMES_PROPERTY] : {};
+        const normalized = {};
+        Object.keys(games).forEach(appId => {
+            const name = rawNames[appId];
+            if (typeof name === 'string' && name.trim()) normalized[appId] = name.trim();
+        });
+        return normalized;
+    }
+
     function buildBackupData(dataToBackup = getBackupGameData(), timestampSource = gameAddedAt) {
         const games = normalizeGameData(dataToBackup);
         const embeddedTimestamps = dataToBackup && dataToBackup[BACKUP_ADDED_AT_PROPERTY];
@@ -2867,19 +2888,26 @@
             : { [BACKUP_ADDED_AT_PROPERTY]: timestampSource || {} };
         const payload = { ...games };
         payload[BACKUP_ADDED_AT_PROPERTY] = normalizeAddedAtData(source, games);
+        payload[BACKUP_CUSTOM_NAMES_PROPERTY] = normalizeCustomGameNames(dataToBackup, games);
         return payload;
     }
 
-    // 백업 데이터의 게임 목록과 추가 시각을 동일한 규칙으로 정규화합니다.
-    // 직렬화·복원 경로가 같은 정규화 결과를 사용하므로 비교 결과와 기존 백업 호환성을 유지합니다.
+    // 백업 데이터의 게임 목록, 추가 시각, 사용자 지정 타이틀명을 정규화합니다.
+    // 구버전 백업에 사용자 지정 타이틀명 필드가 없어도 정상적으로 복원됩니다.
     function normalizeBackupSnapshot(data) {
         const games = normalizeGameData(data);
         const addedAt = normalizeAddedAtData(data, games);
-        return { games, addedAt };
+        const customNames = normalizeCustomGameNames(data, games);
+        return { games, addedAt, customNames };
     }
 
     function serializeGameData(data) {
-        return JSON.stringify(normalizeBackupSnapshot(data));
+        const snapshot = normalizeBackupSnapshot(data);
+        return JSON.stringify({
+            games: snapshot.games,
+            addedAt: snapshot.addedAt,
+            customNames: snapshot.customNames
+        });
     }
 
     function parseBackupData(data) {
@@ -2906,6 +2934,9 @@
                 if (imported.addedAt[appId]) {
                     mergedAddedAt[appId] = imported.addedAt[appId];
                 }
+                if (Object.prototype.hasOwnProperty.call(imported.customNames, appId)) {
+                    gameMetadataCache[appId] = { ...(gameMetadataCache[appId] || {}), customName: imported.customNames[appId] };
+                }
             });
             fillMissingAddedAtTimestamps(imported.games, mergedAddedAt);
             highlightedGames = mergedGames;
@@ -2914,8 +2945,19 @@
             highlightedGames = imported.games;
             gameAddedAt = { ...imported.addedAt };
             fillMissingAddedAtTimestamps(highlightedGames, gameAddedAt);
+            Object.keys(gameMetadataCache).forEach(appId => {
+                if (gameMetadataCache[appId] && Object.prototype.hasOwnProperty.call(gameMetadataCache[appId], 'customName')) {
+                    const nextMetadata = { ...gameMetadataCache[appId] };
+                    delete nextMetadata.customName;
+                    gameMetadataCache[appId] = nextMetadata;
+                }
+            });
+            Object.keys(imported.customNames).forEach(appId => {
+                gameMetadataCache[appId] = { ...(gameMetadataCache[appId] || {}), customName: imported.customNames[appId] };
+            });
         }
 
+        saveMetadataCache();
         pendingUnmarkGames = {};
         GM_setValue(PENDING_UNMARK_STORAGE_KEY, pendingUnmarkGames);
         GM_setValue('highlightedGames', highlightedGames);
