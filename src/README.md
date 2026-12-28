@@ -1,32 +1,19 @@
-# Steam Bokdol Enhancer development source
+# Steam Bokdol Enhancer source
 
-The installable artifact remains `scripts/steam-bokdol-enhancer.user.js`. The source now uses a staged ES Module entry for stateless helpers, while stateful Steam-page runtime fragments remain ordered until their shared-state dependencies are migrated safely.
+The installable artifact is `scripts/steam-bokdol-enhancer.user.js`. The source is now organized as native ES Modules and bundled at build time into the existing single-file userscript format. The userscript does not load modules at runtime and requires no additional grants.
 
-## ES Module layer
+## Source layout
 
-- `src/main.js` — named-import entry manifest used by the userscript bundler.
-- `src/modules/steam-transport.js` — shared JSON request transport, retry, timeout, and delay helper.
-- `src/modules/game-name-utils.js` — pure game-name validation and Hangul detection helpers.
+- `src/userscript-header.txt` — userscript metadata, update URL, grants, and matching rules.
+- `src/main.js` — explicit ESM import manifest and runtime entry.
+- `src/modules/steam-transport.js` — shared Steam JSON transport, retries, timeout, and delay.
+- `src/modules/game-name-utils.js` — pure game-name validation and Hangul detection.
 - `src/modules/metadata-utils.js` — pure StoreBrowse purchase, developer, tag, release, platform, and review parsers.
+- `src/modules/runtime.js` — stateful Steam-page runtime, including storage migration, metadata cache, image loader, game library and UI, backup manager, settings UI, observers, and startup.
 
-The module files use native `export` declarations and are imported by the entry manifest. The project-specific build linker validates every named import/export, places module implementations inside the userscript IIFE, and emits the existing single-file installable userscript. No runtime module loading or additional userscript grants are required.
+The stateful features remain within one runtime module because they share mutable state and initialization order extensively. Keeping them in one module preserves the original lexical ownership and avoids introducing global state, circular imports, or fragile dependency injection. Stateless functionality is separated into independently testable modules. Further decomposition of the runtime should happen only alongside explicit dependency/context APIs and behavior tests, not by splitting files alone.
 
-## Stateful runtime fragments
-
-The files under `src/parts/` still share the original userscript IIFE scope because they depend on mutable state and cross-component functions. They are not yet independent ES Modules. This is intentional: state ownership, mutation points, and initialization order must be migrated incrementally rather than simulated with global variables or unsafe circular imports.
-
-1. `00-userscript-and-styles.js` — userscript metadata, IIFE entry, and styles.
-2. `01-state-and-storage.js` — persistent state, configuration, and shared state initialization.
-3. `02-shared-helpers-and-steam-api.js` — shared helpers and localized tag lookup; stateless request transport was extracted to the ESM layer.
-4. `03-metadata.js` — Steam Store metadata parsing, normalization, and cache persistence.
-5. `04-image-loader.js` — Steam image URL resolution, bounded loading queue, retries, cancellation, and fallback handling.
-6. `05-game-library.js` — library metadata access, search cache, filters, sorting, facets, and metadata refresh.
-7. `06-game-library-ui.js` — game card construction, library page rendering, user edits, and Steam listing highlights.
-8. `07-backup-manager.js` — backup snapshots, normalization, serialization, restore, and cloud/local flows.
-9. `08-settings-ui.js` — settings and backup dialog UI.
-10. `09-observer-and-runtime-bootstrap.js` — MutationObserver filtering, targeted row collection, event wiring, and startup.
-
-## Build and checks
+## Build and validation
 
 Requires Node.js 18 or newer:
 
@@ -35,4 +22,4 @@ npm run build
 npm test
 ```
 
-The build validates the ESM entry imports and matching named exports, bundles the modules into the shared userscript IIFE, and assembles the ordered stateful runtime fragments. The resulting file remains the existing ScriptCat update/download target. Unit tests exercise pure helpers and Steam transport retry/error handling without contacting Steam.
+The build validates named imports and exports, bundles all modules into the userscript IIFE, and writes `scripts/steam-bokdol-enhancer.user.js`. GitHub Actions runs syntax checks, static regression assertions, unit tests for pure modules and Steam transport, and publishes the generated userscript on pushes to `main`.
