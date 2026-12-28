@@ -85,4 +85,51 @@ try {
   else globalThis.GM_xmlhttpRequest = originalRequest;
 }
 
+
+
+// Mutation observer integration tests with a minimal DOM/clock harness.
+import { installHighlightMutationObserver } from '../src/modules/highlight-mutation-observer.js';
+const originalNode = globalThis.Node;
+try {
+  globalThis.Node = { ELEMENT_NODE: 1 };
+  let callback;
+  let scheduled;
+  const applied = [];
+  const row = { isConnected: true };
+  const target = {
+    nodeType: 1,
+    matches: () => false,
+    closest: () => null,
+    querySelectorAll: () => [row]
+  };
+  const body = { classList: { contains: () => false } };
+  class FakeMutationObserver {
+    constructor(handler) { callback = handler; }
+    observe(node, options) { assert.equal(node, body); assert.deepEqual(options, { childList: true, subtree: true }); }
+  }
+  const fakeWindow = {
+    setTimeout(handler, delay) { assert.equal(delay, 200); scheduled = handler; return 7; },
+    clearTimeout() {}
+  };
+  const observer = installHighlightMutationObserver({
+    document: { body }, window: fakeWindow, MutationObserver: FakeMutationObserver,
+    applyHighlights: rows => applied.push(rows)
+  });
+  assert.ok(observer instanceof FakeMutationObserver);
+  callback([{ target, addedNodes: [], removedNodes: [] }]);
+  assert.equal(typeof scheduled, 'function');
+  scheduled();
+  assert.deepEqual(applied, [[row]], 'Only affected connected game rows should be reprocessed.');
+
+  // Detail pages retain the full-scan recovery path when a mutation has no game row.
+  body.classList.contains = name => name === 'app_details_page';
+  const nonRowTarget = { ...target, querySelectorAll: () => [] };
+  callback([{ target: nonRowTarget, addedNodes: [], removedNodes: [] }]);
+  scheduled();
+  assert.equal(applied.at(-1), null, 'App detail page mutations without rows must request a full scan.');
+} finally {
+  if (originalNode === undefined) delete globalThis.Node;
+  else globalThis.Node = originalNode;
+}
+
 process.stdout.write('ESM unit tests passed: name validation, Hangul detection, transport success, retry, and HTTP failure.\n');

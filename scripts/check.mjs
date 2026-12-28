@@ -9,6 +9,7 @@ const source = createBundle();
 const distribution = readFileSync(resolve(root, 'scripts/steam-bokdol-enhancer.user.js'), 'utf8');
 
 assert.equal(source, distribution, 'Built userscript must match the complete ESM source graph.');
+assert.ok(source.includes('function installStyles(GM_addStyle)'), 'Styles must be isolated in their own ESM module.');
 assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
 assert.match(source, /^\/\/ @version\s+5\.33\s*$/m, 'Expected release version 5.33.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
@@ -18,7 +19,8 @@ assert.ok(source.includes("CUSTOM_GAME_NAMES_STORAGE_KEY = 'crackedGameCustomNam
 assert.ok(source.includes('__crackedGameAddedAt') && source.includes('__crackedGameCustomNames'), 'Legacy backup payload fields must remain supported.');
 assert.ok(source.includes('customNames: snapshot.customNames'), 'Serialized backups must retain custom game names.');
 assert.ok(source.includes('const crackedGameSearchTextCache = new Map()'), 'Normalized game search text must be cached.');
-assert.ok(source.includes('function collectAffectedGameRows(records)'), 'Mutation observer must collect affected game rows.');
+assert.ok(source.includes('installHighlightMutationObserver({'), 'Runtime must install the isolated mutation observer.');
+assert.ok(source.includes('collectAffectedGameRows(records)'), 'Mutation observer must collect affected game rows.');
 assert.ok(source.includes('scheduleApplyHighlights(collectAffectedGameRows(records))'), 'Mutation observer must schedule targeted row updates.');
 assert.ok(source.includes('const ImageLoader = Object.freeze({'), 'Image-loader API must remain available.');
 assert.ok(source.includes('const GameLibrary = Object.freeze({'), 'Game-library API must remain available.');
@@ -26,7 +28,7 @@ assert.ok(source.includes('const BackupManager = Object.freeze({'), 'Backup API 
 assert.ok(source.includes("const fullScanRequired = !rows.length && document.body.classList.contains('app_details_page')"), 'App detail pages must retain the purchase-button recovery scan.');
 
 const entry = readFileSync(resolve(root, 'src/main.js'), 'utf8');
-for (const moduleName of ['steam-transport', 'game-name-utils', 'metadata-utils', 'runtime']) {
+for (const moduleName of ['steam-transport', 'game-name-utils', 'metadata-utils', 'highlight-mutation-observer', 'styles', 'runtime']) {
   assert.ok(entry.includes('./modules/' + moduleName + '.js'), 'Missing ESM import: ' + moduleName);
 }
 const runtime = readFileSync(resolve(root, 'src/modules/runtime.js'), 'utf8');

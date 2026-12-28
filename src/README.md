@@ -9,9 +9,11 @@ The installable artifact is `scripts/steam-bokdol-enhancer.user.js`. The source 
 - `src/modules/steam-transport.js` — shared Steam JSON transport, retries, timeout, and delay.
 - `src/modules/game-name-utils.js` — pure game-name validation and Hangul detection.
 - `src/modules/metadata-utils.js` — pure StoreBrowse purchase, developer, tag, release, platform, and review parsers.
+- `src/modules/styles.js` — isolated Steam page stylesheet injection.
+- `src/modules/highlight-mutation-observer.js` — injected DOM mutation filtering, row collection, debounce scheduling, and observer lifecycle.
 - `src/modules/runtime.js` — stateful Steam-page runtime, including storage migration, metadata cache, image loader, game library and UI, backup manager, settings UI, observers, and startup.
 
-The stateful features remain within one runtime module because they share mutable state and initialization order extensively. Keeping them in one module preserves the original lexical ownership and avoids introducing global state, circular imports, or fragile dependency injection. Stateless functionality is separated into independently testable modules. Further decomposition of the runtime should happen only alongside explicit dependency/context APIs and behavior tests, not by splitting files alone.
+The stateful features remain within one runtime module because they share mutable state and initialization order extensively. Keeping them in one module preserves the original lexical ownership and avoids introducing global state, circular imports, or fragile dependency injection. Styles and DOM observation are separated behind explicit injected boundaries; pure functionality is separated into independently testable modules. Further decomposition of the runtime should happen only alongside explicit dependency/context APIs and behavior tests, not by splitting files alone.
 
 ## Build and validation
 
