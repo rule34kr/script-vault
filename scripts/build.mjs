@@ -6,13 +6,13 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const parts = [
   'src/parts/00-userscript-and-styles.js',
   'src/parts/01-state-and-storage.js',
-  'src/parts/02-steam-api-metadata-images.js',
-  'src/parts/03-library-state-and-controls.js',
-  'src/parts/04-library-rendering-and-highlighting.js',
-  'src/parts/05-backup-manager.js',
-  'src/parts/06-settings-ui.js',
-  'src/parts/07-observer-and-bootstrap.js',
-  'src/parts/08-runtime-bootstrap.js',
+  'src/parts/02-shared-helpers-and-steam-api.js',
+  'src/parts/03-metadata-and-image-loader.js',
+  'src/parts/04-library-state-and-controls.js',
+  'src/parts/05-library-rendering-and-highlighting.js',
+  'src/parts/06-backup-manager.js',
+  'src/parts/07-settings-ui.js',
+  'src/parts/08-observer-and-runtime-bootstrap.js'
 ];
 
 const output = parts.map(path => readFileSync(resolve(root, path), 'utf8')).join('');
