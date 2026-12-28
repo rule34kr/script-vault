@@ -384,43 +384,69 @@ export function installStyles(GM_addStyle) {
         #sbe-wishlist-grid-root .sbe-wishlist-card:hover { transform: translateY(-3px); background: #2b4056; }
         #sbe-wishlist-grid-root .sbe-wishlist-card-link { display: block; color: inherit; text-decoration: none; }
         #sbe-wishlist-grid-root .sbe-wishlist-card-image-wrap {
-            width: 100%; aspect-ratio: 460 / 215; overflow: hidden; background: #17212d;
+            position: relative; width: 100%; aspect-ratio: 460 / 215; overflow: hidden; background: #17212d;
         }
-        #sbe-wishlist-grid-root .sbe-wishlist-card-image { display: block; width: 100%; height: 100%; object-fit: cover; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-image,
+        #sbe-wishlist-grid-root .sbe-wishlist-card-preview {
+            position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-preview { z-index: 1; }
         #sbe-wishlist-grid-root .sbe-wishlist-card-body {
-            display: flex; flex: 1 1 auto; min-width: 0; flex-direction: column; gap: 5px; padding: 10px;
+            display: flex; flex: 1 1 auto; min-width: 0; flex-direction: column; gap: 7px; padding: 11px;
         }
         #sbe-wishlist-grid-root .sbe-wishlist-card-name {
             display: -webkit-box; overflow: hidden; min-height: 2.4em; max-height: 2.4em;
-            color: #e5eaf0; font-size: 13px; line-height: 1.2; font-weight: 600;
+            color: #e5eaf0; font-size: 15px; line-height: 1.2; font-weight: 650;
             text-decoration: none; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
         }
         #sbe-wishlist-grid-root .sbe-wishlist-card-name:hover { color: #66c0f4; }
-        #sbe-wishlist-grid-root .sbe-wishlist-card-review { color: #8f98a0; font-size: 10.5px; line-height: 1.3; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-price { color: #e1eaf2; font-size: 13px; font-weight: 650; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-price.discounted { color: #a4d007; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-review { color: #8f98a0; font-size: 11px; line-height: 1.35; }
         #sbe-wishlist-grid-root .sbe-wishlist-card-review.positive { color: #a4d007; }
         #sbe-wishlist-grid-root .sbe-wishlist-card-review.mixed { color: #d6b65c; }
         #sbe-wishlist-grid-root .sbe-wishlist-card-review.negative { color: #d97970; }
-        #sbe-wishlist-grid-root .sbe-wishlist-card-price { color: #c6d4df; font-size: 12px; font-weight: 600; }
-        #sbe-wishlist-grid-root .sbe-wishlist-card-price.discounted { color: #a4d007; }
-        #sbe-wishlist-grid-root .sbe-wishlist-card-details { display: flex; flex-wrap: wrap; gap: 4px 9px; color: #8292a2; font-size: 10px; }
-        #sbe-wishlist-grid-root .sbe-wishlist-card-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 1px; }
         #sbe-wishlist-grid-root .sbe-wishlist-card-tags span {
-            max-width: 100%; overflow: hidden; padding: 3px 6px; border-radius: 2px;
-            background: rgba(102,192,244,.12); color: #9fc7df; font-size: 9px; text-overflow: ellipsis; white-space: nowrap;
+            max-width: 100%; overflow: hidden; padding: 4px 7px; border-radius: 3px;
+            background: rgba(102,192,244,.12); color: #a9cfe7; font-size: 10px; line-height: 1.2;
+            text-overflow: ellipsis; white-space: nowrap;
         }
-        #sbe-wishlist-grid-root .sbe-wishlist-card-actions { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 4px; }
-        #sbe-wishlist-grid-root .sbe-wishlist-remove {
-            border: 1px solid rgba(143,152,160,.25); border-radius: 2px; padding: 4px 8px;
-            background: rgba(0,0,0,.16); color: #aebbc7; font-size: 10px; cursor: pointer;
+        #sbe-wishlist-grid-root .sbe-wishlist-card-tags span.is-empty {
+            padding: 0; background: transparent; color: #778899;
         }
-        #sbe-wishlist-grid-root .sbe-wishlist-remove:hover { background: #8b3030; border-color: #a94747; color: #fff; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-footer {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            margin-top: auto; padding-top: 5px;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-added-date {
+            min-width: 0; overflow: hidden; color: #8292a2; font-size: 10px;
+            text-overflow: ellipsis; white-space: nowrap;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-toggle {
+            display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center;
+            min-width: 64px; min-height: 27px; padding: 0 10px; border: 1px solid rgba(143,152,160,.25);
+            border-radius: 4px; background: rgba(15,25,36,.55); color: #b8c7d5;
+            font-size: 10.5px; font-weight: 600; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-toggle:hover {
+            border-color: rgba(102,192,244,.55); background: rgba(102,192,244,.16); color: #dff3ff;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-toggle.is-removed {
+            border-color: rgba(164,208,7,.35); background: rgba(112,145,0,.13); color: #c2df65;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-toggle.is-removed:hover {
+            border-color: rgba(164,208,7,.7); background: rgba(112,145,0,.25); color: #e3f5a5;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-toggle:disabled { opacity: .55; cursor: wait; }
         @media (max-width: 900px) {
             #sbe-wishlist-grid-root { width: calc(100% - 28px); }
             #sbe-wishlist-grid-root .sbe-wishlist-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-            #sbe-wishlist-grid-root .sbe-wishlist-card-body { padding: 7px; }
+            #sbe-wishlist-grid-root .sbe-wishlist-card-body { padding: 8px; }
         }
         @media (max-width: 600px) {
             #sbe-wishlist-grid-root .sbe-wishlist-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+            #sbe-wishlist-grid-root .sbe-wishlist-card-name { font-size: 13px; }
         }
         #cracked_games_page .cracked-games-grid {
             display: grid;
