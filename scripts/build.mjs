@@ -19,17 +19,17 @@ function resolveEntryModules() {
     const modulePath = resolve(dirname(resolve(root, entryPath)), match[2]);
     const relativePath = relative(root, modulePath);
     if (relativePath.startsWith('..') || relativePath.split(sep).includes('..')) {
-      throw new Error(\`Module import escapes the repository: \${match[2]}\`);
+      throw new Error('Module import escapes the repository: ' + match[2]);
     }
     let source = readFileSync(modulePath, 'utf8');
     for (const name of requestedNames) {
-      const exportPattern = new RegExp(\`^export\\s+(?:(?:async\\s+)?function|const|let|class)\\s+\${name}\\b\`, 'm');
-      if (!exportPattern.test(source)) throw new Error(\`Missing export "\${name}" in \${relativePath}\`);
-      if (exportedNames.has(name)) throw new Error(\`Duplicate bundled export name: \${name}\`);
+      const exportPattern = new RegExp('^export\\s+(?:(?:async\\s+)?function|const|let|class)\\s+' + name + '\\b', 'm');
+      if (!exportPattern.test(source)) throw new Error('Missing export "' + name + '" in ' + relativePath);
+      if (exportedNames.has(name)) throw new Error('Duplicate bundled export name: ' + name);
       exportedNames.add(name);
     }
     source = source.replace(/^export\s+(?=(?:(?:async\s+)?function|const|let|class)\s)/gm, '');
-    modules.push(\`// Bundled from \${relativePath}\n\${source.trim()}\n\`);
+    modules.push('// Bundled from ' + relativePath + '\n' + source.trim() + '\n');
   }
   if (!imports.length) throw new Error('The ESM entry manifest has no imports.');
   if (!exportedNames.has('startRuntime')) throw new Error('The ESM entry must import startRuntime.');
@@ -45,7 +45,7 @@ export function createBundle() {
     throw new Error('Userscript metadata block is missing or malformed.');
   }
   const modules = resolveEntryModules();
-  const output = metadata + \`(function() {\n    'use strict';\n\n\${modules}\nstartRuntime();\n})();\n\`;
+  const output = metadata + '(function() {\n    \'use strict\';\n\n' + modules + '\nstartRuntime();\n})();\n';
   if (!output.startsWith('// ==UserScript==')) throw new Error('Userscript metadata must be the first content in the bundle.');
   if (!output.trimEnd().endsWith('})();')) throw new Error('The generated userscript is missing its IIFE terminator.');
   return output;
@@ -56,5 +56,5 @@ if (invokedPath === fileURLToPath(import.meta.url)) {
   const destination = resolve(root, 'scripts/steam-bokdol-enhancer.user.js');
   mkdirSync(dirname(destination), { recursive: true });
   writeFileSync(destination, createBundle(), 'utf8');
-  process.stdout.write(\`Built \${destination} from native ESM modules.\n\`);
+  process.stdout.write('Built ' + destination + ' from native ESM modules.\n');
 }
