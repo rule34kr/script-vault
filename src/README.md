@@ -5,16 +5,16 @@ The installable artifact remains `scripts/steam-bokdol-enhancer.user.js`. The ed
 ## Source layout
 
 1. `00-userscript-and-styles.js` — userscript metadata, IIFE entry, styles.
-2. `01-state-and-storage.js` — persistent state, configuration, shared helpers.
-3. `02-steam-api-metadata-images.js` — Steam API, metadata construction, image loading.
-4. `03-library-state-and-controls.js` — library filtering, sorting, view state, controls.
-5. `04-library-rendering-and-highlighting.js` — rendering, game actions, highlighting.
-6. `05-backup-manager.js` — backup snapshots, normalization, serialization, restore, cloud/local flows.
-7. `06-settings-ui.js` — settings and backup dialog.
-8. `07-observer-and-bootstrap.js` — mutation observer helpers.
-9. `08-runtime-bootstrap.js` — startup and event wiring.
+2. `01-state-and-storage.js` — persistent state, configuration, and shared state initialization.
+3. `02-shared-helpers-and-steam-api.js` — common helpers, Steam API requests, and localized tag lookup.
+4. `03-metadata-and-image-loader.js` — metadata extraction, cache handling, and image candidate/loading logic.
+5. `04-library-state-and-controls.js` — library data access, filtering, sorting, view state, and toolbar controls.
+6. `05-library-rendering-and-highlighting.js` — game cards, editing actions, and Steam highlighting.
+7. `06-backup-manager.js` — backup snapshots, normalization, serialization, restore, and cloud/local flows.
+8. `07-settings-ui.js` — settings and backup dialog UI.
+9. `08-observer-and-runtime-bootstrap.js` — MutationObserver filtering, event wiring, and startup.
 
-These files are ordered source fragments, not independently evaluated ES modules. They intentionally share the original userscript IIFE scope to preserve existing closure-based state and avoid changing runtime semantics during the structural migration. Do not reorder them. The build script concatenates them without rewriting source content.
+These are ordered source fragments, not independently evaluated ES modules. They intentionally share the original userscript IIFE scope to preserve closure-based state and runtime behavior during the first structural migration. Do not reorder them. The build script concatenates them without rewriting source content.
 
 ## Build
 
@@ -24,4 +24,4 @@ Requires Node.js 18 or newer. Run:
 npm run build
 ```
 
-The build writes the single-file userscript to `scripts/steam-bokdol-enhancer.user.js`, which is the existing ScriptCat update/download target. Update the metadata version before a release and adjust the version assertion in `scripts/build.mjs` accordingly.
+The build writes the single-file userscript to `scripts/steam-bokdol-enhancer.user.js`, which is the existing ScriptCat update/download target. When changing the userscript version, update the version assertion in `scripts/build.mjs` as well.
