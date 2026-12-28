@@ -1,4 +1,3 @@
-/* Library rendering, game actions, and highlighting — ordered source fragment; shared IIFE scope is intentional. */
     function getCrackedGameMetadata(appId) {
         return gameMetadataCache[String(appId)] || {};
     }
