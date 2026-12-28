@@ -1,4 +1,3 @@
-/* Backup snapshot, serialization, cloud/local restore — ordered source fragment; shared IIFE scope is intentional. */
     function editCrackedGameName(appId, nameElement) {
         if (nameElement.querySelector('input')) return;
         const metadata = gameMetadataCache[appId] || {};
