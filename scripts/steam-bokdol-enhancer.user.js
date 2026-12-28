@@ -2,7 +2,7 @@
 // @name         Steam Bokdol Enhancer
 // @name:ko      스팀 복돌 인핸서
 // @namespace    https://github.com/rule34kr/script-vault
-// @version      5.36
+// @version      5.37
 // @updateURL    https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @downloadURL  https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @description     Enhances the Steam Store with interactive game highlighting and a dedicated library for managing marked games. Browse your collection with search, sorting, filters, tag selection, and franchise grouping. Retrieve game details, prices, images, release dates, platforms, developers, and review scores through the Steam Web API. Includes local and cloud backup, restore, and automatic backup support.
@@ -11,7 +11,6 @@
 // @license      MIT
 // @icon         https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQF7MpO1Z-zamKS_eYLxaxFAnsXjCmnFq_bnw&s
 // @match        https://store.steampowered.com/*
-// @exclude      https://store.steampowered.com/wishlist/*
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_registerMenuCommand
@@ -451,6 +450,217 @@ function startRuntime() {
         if (menuItem.previousElementSibling !== supportLink) {
             supportLink.insertAdjacentElement('afterend', menuItem);
         }
+    }
+
+    const WISHLIST_GRID_ROOT_ID = 'sbe-wishlist-grid-root';
+    let wishlistGridObserver = null;
+    let wishlistGridRenderTimer = null;
+    let wishlistGridBusy = false;
+
+    function isWishlistPage() {
+        return window.location.pathname.startsWith('/wishlist/');
+    }
+
+    function getWishlistRows() {
+        return Array.from(document.querySelectorAll('#wishlist_ctn .wishlist_row[data-app-id], #wishlist_ctn .wishlist_row[data-appid]'));
+    }
+
+    function getWishlistAppId(row) {
+        const value = row && (row.dataset.appId || row.dataset.appid || row.getAttribute('data-app-id') || row.getAttribute('data-appid'));
+        return /^\\d+$/.test(String(value || '')) ? String(value) : '';
+    }
+
+    function getWishlistNativeInfo(row) {
+        const image = row && row.querySelector('.wishlist_image img, .capsule img, img');
+        const title = row && row.querySelector('.title, .wishlist_title, [class*="title"]');
+        return {
+            name: title ? title.textContent.trim() : '',
+            image: image ? (image.currentSrc || image.src || '') : ''
+        };
+    }
+
+    function createWishlistGameCard(appId, row) {
+        const metadata = gameMetadataCache[appId] || {};
+        const native = getWishlistNativeInfo(row);
+        const card = document.createElement('article');
+        card.className = 'sbe-wishlist-card';
+        card.dataset.appId = appId;
+
+        const link = document.createElement('a');
+        link.className = 'sbe-wishlist-card-link';
+        link.href = `/app/${encodeURIComponent(appId)}/`;
+        link.setAttribute('aria-label', native.name || getSafeGameName(metadata, appId) || `App ${appId}`);
+
+        const imageWrap = document.createElement('div');
+        imageWrap.className = 'sbe-wishlist-card-image-wrap';
+        const image = document.createElement('img');
+        image.className = 'sbe-wishlist-card-image';
+        image.loading = 'lazy';
+        image.decoding = 'async';
+        image.alt = '';
+        image.src = metadata.header_image || native.image || '';
+        imageWrap.appendChild(image);
+        link.appendChild(imageWrap);
+
+        const body = document.createElement('div');
+        body.className = 'sbe-wishlist-card-body';
+
+        const name = document.createElement('a');
+        name.className = 'sbe-wishlist-card-name';
+        name.href = link.href;
+        name.textContent = getSafeGameName(metadata, appId) || native.name || `App ${appId}`;
+
+        const review = document.createElement('div');
+        review.className = 'sbe-wishlist-card-review';
+        const percent = Number(metadata.review_percent_positive);
+        const reviewCount = Number(metadata.review_count);
+        if (Number.isFinite(percent) && Number.isFinite(reviewCount) && reviewCount > 0) {
+            review.textContent = `평가 ${percent}% 긍정 · ${reviewCount.toLocaleString('ko-KR')}개`;
+            review.classList.add(percent >= 80 ? 'positive' : percent >= 60 ? 'mixed' : 'negative');
+        } else {
+            review.textContent = '평가 정보 없음';
+        }
+
+        const price = document.createElement('div');
+        price.className = 'sbe-wishlist-card-price';
+        if (metadata.is_free) price.textContent = '무료';
+        else if (metadata.final_formatted) {
+            price.textContent = metadata.final_formatted;
+            if (Number(metadata.discount_percent) > 0) price.classList.add('discounted');
+        } else price.textContent = '';
+
+        const details = document.createElement('div');
+        details.className = 'sbe-wishlist-card-details';
+        const developer = Array.isArray(metadata.developers) ? metadata.developers.slice(0, 2).join(', ') : '';
+        const release = Number(metadata.release_timestamp) > 0
+            ? new Date(Number(metadata.release_timestamp) * 1000).toLocaleDateString('ko-KR') : '';
+        [developer, release].filter(Boolean).forEach(value => {
+            const item = document.createElement('span');
+            item.textContent = value;
+            details.appendChild(item);
+        });
+
+        const tags = document.createElement('div');
+        tags.className = 'sbe-wishlist-card-tags';
+        (Array.isArray(metadata.tags) ? metadata.tags : []).slice(0, 5).forEach(tag => {
+            const label = String(tag.name || tag.englishName || '').trim();
+            if (!label) return;
+            const chip = document.createElement('span');
+            chip.textContent = label;
+            tags.appendChild(chip);
+        });
+        const actions = document.createElement('div');
+        actions.className = 'sbe-wishlist-card-actions';
+        const removeButton = document.createElement('button');
+        removeButton.type = 'button';
+        removeButton.className = 'sbe-wishlist-remove';
+        removeButton.textContent = '찜 해제';
+        removeButton.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            const nativeRemove = row && row.querySelector(
+                '.wishlist_delete, .wishlist_remove, button[onclick*="RemoveFromWishlist"], a[onclick*="RemoveFromWishlist"]'
+            );
+            if (nativeRemove) nativeRemove.click();
+            else if (typeof window.RemoveFromWishlist === 'function') window.RemoveFromWishlist(Number(appId));
+        });
+        actions.appendChild(removeButton);
+        body.append(name, review, price, details, tags, actions);
+        card.append(link, body);
+        return card;
+    }
+
+    function updateWishlistGridCard(appId, row) {
+        const root = document.getElementById(WISHLIST_GRID_ROOT_ID);
+        if (!root) return;
+        const previous = root.querySelector(`.sbe-wishlist-card[data-app-id="${appId}"]`);
+        const next = createWishlistGameCard(appId, row);
+        if (previous) previous.replaceWith(next);
+        else root.querySelector('.sbe-wishlist-grid')?.appendChild(next);
+    }
+
+    async function loadWishlistMetadata(appIds, renderToken) {
+        if (!getSteamApiKey()) return;
+        const missing = appIds.filter(appId => !isMetadataFresh(gameMetadataCache[appId]));
+        for (let index = 0; index < missing.length; index += STEAM_METADATA_BATCH_SIZE) {
+            if (!isWishlistPage() || renderToken !== wishlistGridRenderToken) return;
+            const batch = missing.slice(index, index + STEAM_METADATA_BATCH_SIZE);
+            try {
+                const updated = await fetchMetadataBatch(batch);
+                if (!isWishlistPage() || renderToken !== wishlistGridRenderToken) return;
+                updated.forEach(appId => {
+                    const row = getWishlistRows().find(item => getWishlistAppId(item) === String(appId));
+                    if (row) updateWishlistGridCard(String(appId), row);
+                });
+            } catch (error) {
+                console.warn('[Steam Bokdol Enhancer] 찜 목록 메타데이터 조회 실패:', error);
+            }
+            await delay(250);
+        }
+    }
+
+    let wishlistGridRenderToken = 0;
+    function renderWishlistGrid() {
+        if (!isWishlistPage() || !document.body || wishlistGridBusy) return;
+        const rows = getWishlistRows();
+        if (!rows.length) return;
+        wishlistGridBusy = true;
+        try {
+            let root = document.getElementById(WISHLIST_GRID_ROOT_ID);
+            if (!root) {
+                root = document.createElement('section');
+                root.id = WISHLIST_GRID_ROOT_ID;
+                root.innerHTML = '<div class="sbe-wishlist-heading"><h2>찜 목록</h2><span class="sbe-wishlist-count"></span></div><div class="sbe-wishlist-grid"></div>';
+                const container = document.getElementById('wishlist_ctn');
+                if (!container) return;
+                container.insertBefore(root, container.firstChild);
+            }
+            const grid = root.querySelector('.sbe-wishlist-grid');
+            const appRows = new Map();
+            rows.forEach(row => {
+                const appId = getWishlistAppId(row);
+                if (appId) appRows.set(appId, row);
+            });
+            const appIds = [...appRows.keys()];
+            root.querySelector('.sbe-wishlist-count').textContent = `${appIds.length}개 게임`;
+            const existing = new Map(Array.from(grid.querySelectorAll('.sbe-wishlist-card')).map(card => [card.dataset.appId, card]));
+            appIds.forEach(appId => {
+                const row = appRows.get(appId);
+                const current = existing.get(appId);
+                if (!current) grid.appendChild(createWishlistGameCard(appId, row));
+                else if (current.querySelector('.sbe-wishlist-card-name')?.textContent === '') updateWishlistGridCard(appId, row);
+                existing.delete(appId);
+            });
+            existing.forEach(card => card.remove());
+            rows.forEach(row => row.classList.add('sbe-wishlist-native-hidden'));
+            const token = ++wishlistGridRenderToken;
+            loadWishlistMetadata(appIds, token);
+        } finally {
+            wishlistGridBusy = false;
+        }
+    }
+
+    function scheduleWishlistGridRender() {
+        if (!isWishlistPage()) return;
+        if (wishlistGridRenderTimer !== null) window.clearTimeout(wishlistGridRenderTimer);
+        wishlistGridRenderTimer = window.setTimeout(() => {
+            wishlistGridRenderTimer = null;
+            renderWishlistGrid();
+        }, 180);
+    }
+
+    function initWishlistGrid() {
+        if (!isWishlistPage()) return;
+        renderWishlistGrid();
+        if (wishlistGridObserver) wishlistGridObserver.disconnect();
+        wishlistGridObserver = new MutationObserver(records => {
+            const hasWishlistRows = records.some(record => [...record.addedNodes, ...record.removedNodes].some(node =>
+                node.nodeType === 1 && (node.matches?.('.wishlist_row') || node.querySelector?.('.wishlist_row'))
+            ));
+            if (hasWishlistRows) scheduleWishlistGridRender();
+        });
+        const container = document.getElementById('wishlist_ctn');
+        if (container) wishlistGridObserver.observe(container, { childList: true, subtree: true });
     }
 
     function isCrackedGamesPage() {
@@ -2367,6 +2577,7 @@ function startRuntime() {
     GM_registerMenuCommand("설정", openBackupPanel);
 
     // --- 실행 제어 ---
+    if (isWishlistPage()) initWishlistGrid();
     applyHighlights();
     handleCrackedPageRoute();
 
@@ -2838,6 +3049,69 @@ function installStyles(GM_addStyle) {
         #cracked_games_page .cracked-back-button:hover {
             background: #365d7a;
             color: #ffffff;
+        }
+        #sbe-wishlist-grid-root {
+            width: min(1200px, calc(100% - 40px));
+            margin: 22px auto 34px;
+            color: #c7d5e0;
+            font-family: Arial, Helvetica, sans-serif;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-heading {
+            display: flex; align-items: baseline; gap: 12px; margin: 0 0 14px;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-heading h2 {
+            margin: 0; color: #fff; font-size: 20px; font-weight: 600;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-count { color: #8f98a0; font-size: 12px; }
+        #sbe-wishlist-grid-root .sbe-wishlist-grid {
+            display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px;
+        }
+        #wishlist_ctn .wishlist_row.sbe-wishlist-native-hidden { display: none !important; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card {
+            display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+            background: #243447; box-shadow: 0 2px 8px rgba(0,0,0,.22);
+            transition: transform .16s ease, background .16s ease;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-card:hover { transform: translateY(-3px); background: #2b4056; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-link { display: block; color: inherit; text-decoration: none; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-image-wrap {
+            width: 100%; aspect-ratio: 460 / 215; overflow: hidden; background: #17212d;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-image { display: block; width: 100%; height: 100%; object-fit: cover; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-body {
+            display: flex; flex: 1 1 auto; min-width: 0; flex-direction: column; gap: 5px; padding: 10px;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-name {
+            display: -webkit-box; overflow: hidden; min-height: 2.4em; max-height: 2.4em;
+            color: #e5eaf0; font-size: 13px; line-height: 1.2; font-weight: 600;
+            text-decoration: none; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-name:hover { color: #66c0f4; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-review { color: #8f98a0; font-size: 10.5px; line-height: 1.3; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-review.positive { color: #a4d007; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-review.mixed { color: #d6b65c; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-review.negative { color: #d97970; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-price { color: #c6d4df; font-size: 12px; font-weight: 600; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-price.discounted { color: #a4d007; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-details { display: flex; flex-wrap: wrap; gap: 4px 9px; color: #8292a2; font-size: 10px; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-tags span {
+            max-width: 100%; overflow: hidden; padding: 3px 6px; border-radius: 2px;
+            background: rgba(102,192,244,.12); color: #9fc7df; font-size: 9px; text-overflow: ellipsis; white-space: nowrap;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-actions { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 4px; }
+        #sbe-wishlist-grid-root .sbe-wishlist-remove {
+            border: 1px solid rgba(143,152,160,.25); border-radius: 2px; padding: 4px 8px;
+            background: rgba(0,0,0,.16); color: #aebbc7; font-size: 10px; cursor: pointer;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-remove:hover { background: #8b3030; border-color: #a94747; color: #fff; }
+        @media (max-width: 900px) {
+            #sbe-wishlist-grid-root { width: calc(100% - 28px); }
+            #sbe-wishlist-grid-root .sbe-wishlist-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+            #sbe-wishlist-grid-root .sbe-wishlist-card-body { padding: 7px; }
+        }
+        @media (max-width: 600px) {
+            #sbe-wishlist-grid-root .sbe-wishlist-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
         }
         #cracked_games_page .cracked-games-grid {
             display: grid;
@@ -3651,6 +3925,7 @@ function createGameLibraryQueryTools({
         compareCrackedGames, clearSearchTextCache: () => searchTextCache.clear()
     });
 }
+
 
 startRuntime();
 })();
