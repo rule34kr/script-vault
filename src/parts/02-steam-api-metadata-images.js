@@ -1,4 +1,3 @@
-/* Steam API, metadata construction, and image loading — ordered source fragment; shared IIFE scope is intentional. */
     function getMarkedAppIds() {
         return Object.keys(highlightedGames || {})
             .filter(appId => !!highlightedGames[appId] && /^\d+$/.test(String(appId)))
