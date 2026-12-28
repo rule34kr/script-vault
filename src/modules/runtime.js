@@ -490,6 +490,13 @@ export function startRuntime() {
         updateWishlistToggleButton(toggleButton, id);
         toggleButton.disabled = wishlistBusyAppIds.has(id);
         toggleButton.dataset.wishlistToggle = id;
+        toggleButton.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            event.stopImmediatePropagation();
+            if (toggleButton.disabled) return;
+            toggleWishlistState(id, toggleButton);
+        });
         footer.append(addedDate, toggleButton);
         body.append(name, price, review, tags, footer);
         card.append(link, body);
@@ -554,18 +561,6 @@ export function startRuntime() {
                 root.innerHTML = '<div class="sbe-wishlist-heading"><h2>찜 목록</h2><span class="sbe-wishlist-count"></span></div><div class="sbe-wishlist-grid"></div>';
             }
             if (root.parentElement !== host || (anchor !== root && root.nextElementSibling !== anchor)) host.insertBefore(root, anchor);
-
-            if (root.dataset.wishlistEventsBound !== 'true') {
-                root.addEventListener('click', event => {
-                    const button = event.target instanceof Element ? event.target.closest('.sbe-wishlist-toggle[data-wishlist-toggle]') : null;
-                    if (!button || !root.contains(button)) return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    event.stopImmediatePropagation();
-                    toggleWishlistState(button.dataset.wishlistToggle, button);
-                }, true);
-                root.dataset.wishlistEventsBound = 'true';
-            }
 
             const grid = root.querySelector('.sbe-wishlist-grid');
             const appIds = [...wishlistSessionAppIds];
