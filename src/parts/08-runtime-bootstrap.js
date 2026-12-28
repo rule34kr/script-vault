@@ -1,4 +1,3 @@
-/* Runtime bootstrap — shared IIFE scope is intentional. */
     function isScriptOwnedMutationNode(node) {
         return !!(
             node &&
