@@ -362,9 +362,9 @@
                 try {
                     const importedData = JSON.parse(event.target.result);
                     if (confirm("기존 데이터에 로컬 백업 데이터를 합치시겠습니까? (취소 시 기존 데이터 덮어쓰기)")) {
-                        applyImportedBackupData(importedData, true);
+                        BackupManager.restore(importedData, true);
                     } else if (confirm("기존 데이터를 완전히 지우고 로컬 데이터로 대체하시겠습니까?")) {
-                        applyImportedBackupData(importedData, false);
+                        BackupManager.restore(importedData, false);
                     } else {
                         return;
                     }
