@@ -1,4 +1,3 @@
-/* Persistent state, configuration, and shared helpers — ordered source fragment; shared IIFE scope is intentional. */
     if (window.location.href.includes('/app/')) {
         document.body.classList.add('app_details_page');
     }
