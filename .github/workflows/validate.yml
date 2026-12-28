@@ -9,23 +9,38 @@ on:
 jobs:
   build-and-check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-        with:
-          ref: main
+      # This repository uses Git's SHA-256 object format. Downloading the
+      # GitHub source archive avoids initializing a SHA-1 checkout repository.
+      - name: Download source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/source"
+          curl --fail --silent --show-error --location \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" \
+            | tar -xz --strip-components=1 -C "${RUNNER_TEMP}/source"
+          echo "SOURCE_DIR=${RUNNER_TEMP}/source" >> "${GITHUB_ENV}"
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Build userscript
-        run: npm run build
+        working-directory: ${{ runner.temp }}/source
+        run: |
+          cp scripts/steam-bokdol-enhancer.user.js "${RUNNER_TEMP}/distribution-before-build.js"
+          npm run build
+          cmp "${RUNNER_TEMP}/distribution-before-build.js" scripts/steam-bokdol-enhancer.user.js
       - name: Check JavaScript syntax
+        working-directory: ${{ runner.temp }}/source
         run: |
           node --check scripts/build.mjs
           node --check scripts/check.mjs
           node --check scripts/steam-bokdol-enhancer.user.js
       - name: Run static regression checks
+        working-directory: ${{ runner.temp }}/source
         run: npm test
-      - name: Verify committed distribution is up to date
-        run: git diff --exit-code -- scripts/steam-bokdol-enhancer.user.js
