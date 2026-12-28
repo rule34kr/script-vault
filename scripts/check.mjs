@@ -40,7 +40,7 @@ assert.ok(source.includes('include_trailers: true'), 'Steam StoreBrowse metadata
 assert.ok(source.includes("(apiKey ? 'key=' + encodeURIComponent(apiKey) + '&' : '')"), 'Steam StoreBrowse metadata must work without a Web API key.');
 assert.ok(source.includes('microtrailer_url: microtrailerUrl'), 'Wishlist preview URL must be read from StoreBrowse microtrailer metadata.');
 assert.ok(source.includes("action: action === 'remove' ? 'remove' : 'add'"), 'Wishlist mutations must send the required action parameter.');
-assert.ok(source.includes("data-wishlist-toggle"), 'Wishlist toggle buttons must expose their action state.');
+assert.ok(source.includes('toggleButton.dataset.wishlistToggle = id'), 'Wishlist buttons must expose their app ID for direct actions.');
 assert.ok(source.includes("replace(/\\/store_trailers\\/steam\\/apps\\//i, '/store_trailers/')"), 'Steam microtrailer URLs must normalize the /steam/apps/ path prefix.');
 assert.ok(source.includes("include_trailers: true"), 'StoreBrowse requests must include trailer metadata.');
 assert.ok(source.includes('metadata.final_formatted'), 'Wishlist prices must come from Korean Steam API metadata.');
