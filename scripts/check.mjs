@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(new URL('..', import.meta.url).pathname);
+const parts = [
+  'src/parts/00-userscript-and-styles.js',
+  'src/parts/01-state-and-storage.js',
+  'src/parts/02-shared-helpers-and-steam-api.js',
+  'src/parts/03-metadata-and-image-loader.js',
+  'src/parts/04-library-state-and-controls.js',
+  'src/parts/05-library-rendering-and-highlighting.js',
+  'src/parts/06-backup-manager.js',
+  'src/parts/07-settings-ui.js',
+  'src/parts/08-observer-and-runtime-bootstrap.js',
+];
+
+const source = parts.map(path => readFileSync(resolve(root, path), 'utf8')).join('');
+const distribution = readFileSync(resolve(root, 'scripts/steam-bokdol-enhancer.user.js'), 'utf8');
+
+assert.equal(source, distribution, 'Built userscript must match the ordered source fragments exactly.');
+assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
+assert.match(source, /^\/\/ @version\s+5\.28\s*$/m, 'Expected release version 5.28.');
+assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
+assert.ok(source.includes("CUSTOM_GAME_NAMES_STORAGE_KEY = 'crackedGameCustomNames'"), 'Custom game names must use independent storage.');
+assert.ok(source.includes("if (!/^\\d+$/.test(String(appId))"), 'Legacy custom-name migration must validate numeric App IDs.');
+assert.ok(source.includes('const BackupManager = Object.freeze({'), 'Backup operations must be exposed through BackupManager.');
+assert.equal((source.match(/GM_xmlhttpRequest\(\{/g) || []).length, 1, 'Steam API transport should be centralized.');
+assert.ok(source.includes('__crackedGameAddedAt') && source.includes('__crackedGameCustomNames'), 'Legacy backup payload fields must remain supported.');
+assert.ok(source.includes('customNames: snapshot.customNames'), 'Serialized backups must retain custom game names.');
+
+process.stdout.write('Static checks passed: source bundle, metadata, storage migration, API transport, and backup compatibility.\\n');
