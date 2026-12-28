@@ -2997,6 +2997,17 @@
         persistGameAddedAt();
     }
 
+    // 백업·복원 기능의 외부 진입점을 한 객체로 모읍니다.
+    // 내부 정규화 함수는 기존 구현을 유지해 구버전 JSON 호환성을 보존합니다.
+    const BackupManager = Object.freeze({
+        createSnapshot: getBackupGameData,
+        createPayload: buildBackupData,
+        normalize: normalizeBackupSnapshot,
+        serialize: serializeGameData,
+        parse: parseBackupData,
+        restore: applyImportedBackupData
+    });
+
     // 클라우드 파일 목록에서 현재 백업 파일을 찾습니다.
     function findCloudBackupFile(files) {
         return Array.isArray(files)
@@ -3005,9 +3016,9 @@
     }
 
     // 공통 업로드 함수 (자동/수동 공유)
-    function uploadBackup(isAuto = false, dataToUpload = getBackupGameData(), onComplete = null) {
+    function uploadBackup(isAuto = false, dataToUpload = BackupManager.createSnapshot(), onComplete = null) {
         try {
-            const safeData = buildBackupData(dataToUpload);
+            const safeData = BackupManager.createPayload(dataToUpload);
             const dataStr = JSON.stringify(safeData);
             const blob = new Blob([dataStr], { type: 'application/json' });
 
@@ -3046,7 +3057,7 @@
 
         let localSnapshot;
         try {
-            localSnapshot = buildBackupData(getBackupGameData());
+            localSnapshot = BackupManager.createPayload(BackupManager.createSnapshot());
         } catch (error) {
             console.error("☁️ [Auto Backup] 로컬 데이터 형식이 올바르지 않아 비교를 중단했습니다.", error);
             return;
@@ -3078,8 +3089,8 @@
                                 reader.onload = (event) => {
                                     try {
                                         const cloudData = JSON.parse(event.target.result);
-                                        const localSerialized = serializeGameData(localSnapshot);
-                                        const cloudSerialized = serializeGameData(cloudData);
+                                        const localSerialized = BackupManager.serialize(localSnapshot);
+                                        const cloudSerialized = BackupManager.serialize(cloudData);
                                         if (localSerialized !== cloudSerialized) {
                                             console.log("☁️ [Auto Backup] 로컬/클라우드 데이터 차이를 확인했습니다. 클라우드 백업을 갱신합니다.");
                                             uploadBackup(true, localSnapshot, finish);
@@ -3144,9 +3155,9 @@
                             try {
                                 const importedData = JSON.parse(event.target.result);
                                 if (confirm("기존 데이터에 클라우드 백업 데이터를 합치시겠습니까? (취소 시 기존 데이터 덮어쓰기)")) {
-                                    applyImportedBackupData(importedData, true);
+                                    BackupManager.restore(importedData, true);
                                 } else if (confirm("기존 데이터를 완전히 지우고 클라우드 데이터로 대체하시겠습니까?")) {
-                                    applyImportedBackupData(importedData, false);
+                                    BackupManager.restore(importedData, false);
                                 } else {
                                     return;
                                 }
@@ -3171,7 +3182,7 @@
 
     function downloadLocalBackup() {
         try {
-            const dataStr = JSON.stringify(buildBackupData(getBackupGameData()), null, 4);
+            const dataStr = JSON.stringify(BackupManager.createPayload(BackupManager.createSnapshot()), null, 4);
             const blob = new Blob([dataStr], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -3199,9 +3210,9 @@
                 try {
                     const importedData = JSON.parse(event.target.result);
                     if (confirm("기존 데이터에 로컬 백업 데이터를 합치시겠습니까? (취소 시 기존 데이터 덮어쓰기)")) {
-                        applyImportedBackupData(importedData, true);
+                        BackupManager.restore(importedData, true);
                     } else if (confirm("기존 데이터를 완전히 지우고 로컬 데이터로 대체하시겠습니까?")) {
-                        applyImportedBackupData(importedData, false);
+                        BackupManager.restore(importedData, false);
                     } else {
                         return;
                     }
