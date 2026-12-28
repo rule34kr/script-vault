@@ -1,4 +1,3 @@
-/* Userscript metadata, IIFE entry, and styles — ordered source fragment; shared IIFE scope is intentional. */
 // ==UserScript==
 // @name         Steam Bokdol Enhancer
 // @name:ko      스팀 복돌 인핸서
