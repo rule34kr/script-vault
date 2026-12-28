@@ -251,6 +251,7 @@ export function startRuntime() {
     let wishlistGridObserver = null;
     let wishlistGridRenderTimer = null;
     let wishlistGridBusy = false;
+    let wishlistClickHandlerInstalled = false;
     const wishlistSessionAppIds = new Set();
     const wishlistRowsByAppId = new Map();
     const wishlistAddedDates = new Map();
@@ -490,13 +491,6 @@ export function startRuntime() {
         updateWishlistToggleButton(toggleButton, id);
         toggleButton.disabled = wishlistBusyAppIds.has(id);
         toggleButton.dataset.wishlistToggle = id;
-        toggleButton.addEventListener('click', event => {
-            event.preventDefault();
-            event.stopPropagation();
-            event.stopImmediatePropagation();
-            if (toggleButton.disabled) return;
-            toggleWishlistState(id, toggleButton);
-        });
         footer.append(addedDate, toggleButton);
         body.append(name, price, review, tags, footer);
         card.append(link, body);
@@ -558,13 +552,12 @@ export function startRuntime() {
             if (!root) {
                 root = document.createElement('section');
                 root.id = WISHLIST_GRID_ROOT_ID;
-                root.innerHTML = '<div class="sbe-wishlist-heading"><h2>찜 목록</h2><span class="sbe-wishlist-count"></span></div><div class="sbe-wishlist-grid"></div>';
+                root.innerHTML = '<div class="sbe-wishlist-grid"></div>';
             }
             if (root.parentElement !== host || (anchor !== root && root.nextElementSibling !== anchor)) host.insertBefore(root, anchor);
 
             const grid = root.querySelector('.sbe-wishlist-grid');
             const appIds = [...wishlistSessionAppIds];
-            root.querySelector('.sbe-wishlist-count').textContent = `${appIds.length}개 게임`;
             const existing = new Map(Array.from(grid.querySelectorAll('.sbe-wishlist-card')).map(card => [card.dataset.appId, card]));
             appIds.forEach(appId => {
                 const current = existing.get(appId);
@@ -596,6 +589,18 @@ export function startRuntime() {
 
     function initWishlistGrid() {
         if (!isWishlistPage()) return;
+        if (!wishlistClickHandlerInstalled) {
+            document.addEventListener('click', event => {
+                const path = typeof event.composedPath === 'function' ? event.composedPath() : [event.target];
+                const button = path.find(node => node && typeof node.matches === 'function' && node.matches('#sbe-wishlist-grid-root .sbe-wishlist-toggle'));
+                if (!button || button.disabled) return;
+                event.preventDefault();
+                event.stopPropagation();
+                event.stopImmediatePropagation();
+                toggleWishlistState(button.dataset.wishlistToggle, button);
+            }, true);
+            wishlistClickHandlerInstalled = true;
+        }
         renderWishlistGrid();
         if (wishlistGridObserver) wishlistGridObserver.disconnect();
         wishlistGridObserver = new MutationObserver(records => {
