@@ -1,0 +1,24 @@
+name: Validate userscript
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build userscript
+        run: npm run build
+      - name: Run static regression checks
+        run: npm test
+      - name: Verify committed distribution is up to date
+        run: git diff --exit-code -- scripts/steam-bokdol-enhancer.user.js
