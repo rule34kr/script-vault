@@ -2,7 +2,7 @@
 // @name         Steam Bokdol Enhancer
 // @name:ko      스팀 복돌 인핸서
 // @namespace    https://github.com/rule34kr/script-vault
-// @version      5.40
+// @version      5.41
 // @updateURL    https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @downloadURL  https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @description     Enhances the Steam Store with interactive game highlighting and a dedicated library for managing marked games. Browse your collection with search, sorting, filters, tag selection, and franchise grouping. Retrieve game details, prices, images, release dates, platforms, developers, and review scores through the Steam Web API. Includes local and cloud backup, restore, and automatic backup support.
@@ -303,7 +303,7 @@ function startRuntime() {
     const STEAM_API_KEY_STORAGE_KEY = 'steamWebApiKey';
     const STEAM_METADATA_CACHE_KEY = 'steamBrowseMetadataCache';
     const CUSTOM_GAME_NAMES_STORAGE_KEY = 'crackedGameCustomNames';
-    const STEAM_METADATA_CACHE_VERSION = 5;
+    const STEAM_METADATA_CACHE_VERSION = 6;
     const STEAM_METADATA_CACHE_TTL = 6 * 60 * 60 * 1000;
     const STEAM_METADATA_BATCH_SIZE = 20;
     const STEAM_TAG_NAME_CACHE_KEY = 'steamStoreTagNameCache';
@@ -491,42 +491,22 @@ function startRuntime() {
     }
 
     function getWishlistVideoUrl(appId) {
-        if (wishlistMovieCache.has(appId)) return wishlistMovieCache.get(appId);
-        const request = requestSteamJson({
-            url: `https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(appId)}&cc=kr&l=koreana`,
-            timeout: 15000,
-            retryCount: 1,
-            retryDelay: () => 500,
-            httpErrorPrefix: 'Steam Store API',
-            parseResponse: parsed => {
-                const movies = parsed?.[appId]?.success && Array.isArray(parsed[appId]?.data?.movies)
-                    ? parsed[appId].data.movies : [];
-                const movie = movies.find(item => item && (item.mp4 || item.webm));
-                if (!movie) return '';
-                const sources = [movie.webm?.['480'], movie.webm?.max, movie.mp4?.['480'], movie.mp4?.max];
-                const trailerUrl = sources.find(value => typeof value === 'string' && /^https?:\/\//i.test(value));
-                if (!trailerUrl) return '';
-                try {
-                    const microtrailer = new URL(trailerUrl);
-                    if (!/(^|\/)store_trailers\//i.test(microtrailer.pathname)) return '';
-                    microtrailer.pathname = microtrailer.pathname
-                        .replace(/\/store_trailers\/steam\/apps\/(\d+)\//i, '/store_trailers/$1/')
-                        .replace(/\/[^/]+$/, '/microtrailer.webm');
-                    microtrailer.hostname = 'video.fastly.steamstatic.com';
-                    microtrailer.search = '';
-                    microtrailer.hash = '';
-                    return microtrailer.href;
-                } catch (error) {
-                    return '';
-                }
-            },
-            networkErrorMessage: 'Steam 영상 정보를 불러오지 못했습니다.',
-            timeoutErrorMessage: 'Steam 영상 정보 요청 시간이 초과되었습니다.'
-        }).catch(error => {
-            wishlistMovieCache.delete(appId);
+        const id = String(appId);
+        const cached = wishlistMovieCache.get(id);
+        if (cached) return cached;
+
+        const request = (async () => {
+            let metadata = gameMetadataCache[id] || {};
+            if (!metadata.microtrailer_url && getSteamApiKey()) {
+                await fetchMetadataBatch([id]);
+                metadata = gameMetadataCache[id] || {};
+            }
+            return typeof metadata.microtrailer_url === 'string' ? metadata.microtrailer_url : '';
+        })().catch(error => {
+            wishlistMovieCache.delete(id);
             throw error;
         });
-        wishlistMovieCache.set(appId, request);
+        wishlistMovieCache.set(id, request);
         return request;
     }
 
@@ -542,7 +522,7 @@ function startRuntime() {
         const sessionId = String(window.g_sessionID || document.querySelector('input[name="sessionid"]')?.value || '');
         if (!sessionId) return Promise.reject(new Error('Steam 세션 정보를 찾을 수 없습니다. 로그인 상태를 확인하세요.'));
         if (typeof GM_xmlhttpRequest !== 'function') return Promise.reject(new Error('GM_xmlhttpRequest 권한이 없습니다.'));
-        const data = new URLSearchParams({ sessionid: sessionId, appid: String(appId) }).toString();
+        const data = new URLSearchParams({ sessionid: sessionId, appid: String(appId), action: action === 'remove' ? 'remove' : 'add' }).toString();
         return new Promise((resolve, reject) => {
             GM_xmlhttpRequest({
                 method: 'POST',
@@ -552,11 +532,14 @@ function startRuntime() {
                 responseType: 'json',
                 onload: response => {
                     let payload = response.response;
+                    if (typeof payload === 'string') {
+                        try { payload = JSON.parse(payload); } catch (error) { /* handled below */ }
+                    }
                     if (!payload && response.responseText) {
                         try { payload = JSON.parse(response.responseText); } catch (error) { /* handled below */ }
                     }
                     const success = response.status >= 200 && response.status < 300 &&
-                        (payload?.success === true || payload?.success === 1 || payload?.success === '1');
+                        (payload == null || payload?.success === true || payload?.success === 1 || payload?.success === '1');
                     if (success) resolve(true);
                     else reject(new Error(payload?.error || `Steam 찜 목록 ${action === 'add' ? '추가' : '해제'}에 실패했습니다. (HTTP ${response.status})`));
                 },
@@ -712,11 +695,7 @@ function startRuntime() {
         toggleButton.className = 'sbe-wishlist-toggle';
         updateWishlistToggleButton(toggleButton, id);
         toggleButton.disabled = wishlistBusyAppIds.has(id);
-        toggleButton.addEventListener('click', event => {
-            event.preventDefault();
-            event.stopPropagation();
-            toggleWishlistState(id, toggleButton);
-        });
+        toggleButton.dataset.wishlistToggle = id;
         footer.append(addedDate, toggleButton);
         body.append(name, price, review, tags, footer);
         card.append(link, body);
@@ -782,6 +761,18 @@ function startRuntime() {
                 root.innerHTML = '<div class="sbe-wishlist-heading"><h2>찜 목록</h2><span class="sbe-wishlist-count"></span></div><div class="sbe-wishlist-grid"></div>';
             }
             if (root.parentElement !== host || (anchor !== root && root.nextElementSibling !== anchor)) host.insertBefore(root, anchor);
+
+            if (root.dataset.wishlistEventsBound !== 'true') {
+                root.addEventListener('click', event => {
+                    const button = event.target instanceof Element ? event.target.closest('.sbe-wishlist-toggle[data-wishlist-toggle]') : null;
+                    if (!button || !root.contains(button)) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    event.stopImmediatePropagation();
+                    toggleWishlistState(button.dataset.wishlistToggle, button);
+                }, true);
+                root.dataset.wishlistEventsBound = 'true';
+            }
 
             const grid = root.querySelector('.sbe-wishlist-grid');
             const appIds = [...wishlistSessionAppIds];
@@ -906,6 +897,7 @@ function startRuntime() {
                 include_release: true,
                 include_platforms: true,
                 include_reviews: true,
+                include_trailers: true,
                 include_tag_count: STEAM_TAGS_PER_GAME,
                 include_all_purchase_options: true,
                 include_best_purchase_option: true
@@ -3930,6 +3922,41 @@ function createMetadataRecordTools({
         const releaseTimestamp = getReleaseTimestamp(items);
         const platforms = getPlatformFlags(items);
         const reviews = getReviewSummary(items);
+        const trailerSource = items.map(item => item && item.trailers).find(value => value);
+        const microtrailerUrl = (() => {
+            const candidates = [];
+            const visit = value => {
+                if (typeof value === 'string') {
+                    if (/microtrailer\.(?:webm|mp4)(?:[?#]|$)/i.test(value)) candidates.push(value);
+                    return;
+                }
+                if (Array.isArray(value)) {
+                    value.forEach(visit);
+                    return;
+                }
+                if (value && typeof value === 'object') {
+                    Object.values(value).forEach(visit);
+                }
+            };
+            visit(trailerSource);
+            const selected = candidates.find(value => /microtrailer\.webm(?:[?#]|$)/i.test(value)) || candidates[0] || '';
+            if (!selected) return '';
+            try {
+                const url = /^https?:\/\//i.test(selected)
+                    ? new URL(selected)
+                    : new URL(selected.replace(/^\/+/, '').replace(/^store_trailers\//i, ''), 'https://video.fastly.steamstatic.com/store_trailers/');
+                url.hostname = 'video.fastly.steamstatic.com';
+                url.pathname = url.pathname
+                    .replace(/\/store_trailers\/steam\/apps\//i, '/store_trailers/')
+                    .replace(/\/store_trailers\//i, '/store_trailers/')
+                    .replace(/\/microtrailer\.(?:webm|mp4)$/i, match => match.toLowerCase());
+                url.search = '';
+                url.hash = '';
+                return url.href;
+            } catch (error) {
+                return '';
+            }
+        })();
         const record = {
             cacheVersion,
             cachedAt: now(),
@@ -3956,7 +3983,8 @@ function createMetadataRecordTools({
             release_timestamp: releaseTimestamp,
             platforms,
             review_percent_positive: reviews.percentPositive,
-            review_count: reviews.reviewCount
+            review_count: reviews.reviewCount,
+            microtrailer_url: microtrailerUrl || cached.microtrailer_url || ''
         };
         record.genres = deriveGenreNames(record.tags, explicitGenres);
         if (!items.length || (!record.name && !record.header_image && !record.final_formatted && !record.is_free)) return null;
