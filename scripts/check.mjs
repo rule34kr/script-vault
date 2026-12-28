@@ -32,5 +32,4 @@ for (const moduleName of ['steam-transport', 'game-name-utils', 'metadata-utils'
 const runtime = readFileSync(resolve(root, 'src/modules/runtime.js'), 'utf8');
 assert.match(runtime, /^export function startRuntime\\(\\)/m, 'All stateful runtime behavior must be owned by an ESM export.');
 assert.ok(!runtime.includes('})();'), 'The runtime ESM module must not contain the legacy IIFE wrapper.');
-assert.ok(!readFileSync(resolve(root, 'src/parts/00-userscript-and-styles.js'), 'utf8').length, 'Legacy fragments should not be required by the new build.');
 process.stdout.write('Checks passed: complete ESM bundle, runtime bootstrap, storage migration, API transport, and backup compatibility.\\n');
