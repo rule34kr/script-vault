@@ -13,8 +13,6 @@ jobs:
     permissions:
       contents: write
     steps:
-      # This repository uses Git's SHA-256 object format. Downloading the
-      # GitHub source archive avoids initializing a SHA-1 checkout repository.
       - name: Download source archive
         env:
           GH_TOKEN: ${{ github.token }}
@@ -30,28 +28,30 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Verify ESM modules and runtime components
+      - name: Verify ESM source graph
         working-directory: ${{ runner.temp }}/source
         run: |
+          test -f src/userscript-header.txt
           test -f src/main.js
           test -f src/modules/steam-transport.js
           test -f src/modules/game-name-utils.js
           test -f src/modules/metadata-utils.js
-          test "$(find src/parts -maxdepth 1 -name '*.js' | wc -l)" -eq 10
+          test -f src/modules/runtime.js
           node --check src/main.js
           node --check src/modules/steam-transport.js
           node --check src/modules/game-name-utils.js
           node --check src/modules/metadata-utils.js
+          node --check src/modules/runtime.js
       - name: Build userscript
         working-directory: ${{ runner.temp }}/source
-        run: |
-          npm run build
+        run: npm run build
       - name: Check JavaScript syntax
         working-directory: ${{ runner.temp }}/source
         run: |
           node --check scripts/build.mjs
           node --check scripts/check.mjs
           node --check scripts/module-tests.mjs
+          node --check scripts/publish-build.mjs
           node --check scripts/steam-bokdol-enhancer.user.js
       - name: Run static and unit regression checks
         working-directory: ${{ runner.temp }}/source
