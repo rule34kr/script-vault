@@ -3926,6 +3926,5 @@ function createGameLibraryQueryTools({
     });
 }
 
-
 startRuntime();
 })();
