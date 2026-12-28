@@ -17,10 +17,10 @@ const parts = [
 
 const output = parts.map(path => readFileSync(resolve(root, path), 'utf8')).join('');
 if (!output.startsWith('// ==UserScript==')) throw new Error('Userscript metadata must be the first content in the bundle.');
-if (!/^\\/\\/ @version\\s+5\\.27\\s*$/m.test(output)) throw new Error('Unexpected userscript version; update the version check before building.');
+if (!/^\/\/ @version\s+5\.27\s*$/m.test(output)) throw new Error('Unexpected userscript version; update the version assertion before building.');
 if (!output.trimEnd().endsWith('})();')) throw new Error('The generated userscript is missing its IIFE terminator.');
 
 const destination = resolve(root, 'scripts/steam-bokdol-enhancer.user.js');
 mkdirSync(dirname(destination), { recursive: true });
 writeFileSync(destination, output, 'utf8');
-process.stdout.write(`Built ${destination} from ${parts.length} ordered source fragments.\\n`);
+process.stdout.write(`Built ${destination} from ${parts.length} ordered source fragments.\n`);
