@@ -242,3 +242,12 @@
         pumpCrackedImageLoadQueue();
     }
 
+
+    // Public boundary for metadata and library UI. Internal queue state remains private to this component.
+    const ImageLoader = Object.freeze({
+        getStoreItemImageUrls,
+        hasStoreImageAssets,
+        getGameImageCandidates,
+        setGameCardImage,
+        cancelCrackedPageImageLoads
+    });
