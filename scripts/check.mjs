@@ -10,7 +10,7 @@ const distribution = readFileSync(resolve(root, 'scripts/steam-bokdol-enhancer.u
 
 assert.equal(source, distribution, 'Built userscript must match the ESM modules and ordered runtime fragments.');
 assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
-assert.match(source, /^\/\/ @version\s+5\.31\s*$/m, 'Expected release version 5.31.');
+assert.match(source, /^\/\/ @version\s+5\.31\s*$/m, 'Expected release version 5.32.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
 assert.ok(source.includes("CUSTOM_GAME_NAMES_STORAGE_KEY = 'crackedGameCustomNames'"), 'Custom game names must use independent storage.');
 assert.ok(source.includes("if (!/^\\d+$/.test(String(appId))"), 'Legacy custom-name migration must validate numeric App IDs.');
@@ -37,7 +37,7 @@ assert.match(entry, /import\s+\{[^}]*requestSteamJson[^}]*\}\s+from\s+['"]\.\/mo
 assert.match(entry, /import\s+\{[^}]*isValidGameName[^}]*\}\s+from\s+['"]\.\/modules\/game-name-utils\.js['"]/);
 assert.ok(!readFileSync(resolve(root, 'src/parts/02-shared-helpers-and-steam-api.js'), 'utf8').includes('function requestSteamJson('), 'Steam transport must live in its ESM module.');
 
-assert.match(entry, /import\\s+\\{[^}]*getPurchasePrice[^}]*\\}\\s+from\\s+['"]\\.\\/modules\\/metadata-utils\\.js['"]/);
+assert.match(entry, /import\s+\{[^}]*getPurchasePrice[^}]*\}\s+from\s+['"]\.\/modules\/metadata-utils\.js['"]/);
 assert.ok(!readFileSync(resolve(root, 'src/parts/03-metadata.js'), 'utf8').includes('function getPurchasePrice('), 'Pure metadata parsers must live in the ESM module.');
 
 process.stdout.write('Checks passed: ESM module linking, userscript bundle, storage migration, API transport, and backup compatibility.\\n');
