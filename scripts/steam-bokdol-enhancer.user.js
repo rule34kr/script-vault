@@ -549,7 +549,23 @@ function startRuntime() {
             chip.textContent = label;
             tags.appendChild(chip);
         });
-        body.append(name, review, price, details, tags);
+        const actions = document.createElement('div');
+        actions.className = 'sbe-wishlist-card-actions';
+        const removeButton = document.createElement('button');
+        removeButton.type = 'button';
+        removeButton.className = 'sbe-wishlist-remove';
+        removeButton.textContent = '찜 해제';
+        removeButton.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            const nativeRemove = row && row.querySelector(
+                '.wishlist_delete, .wishlist_remove, button[onclick*="RemoveFromWishlist"], a[onclick*="RemoveFromWishlist"]'
+            );
+            if (nativeRemove) nativeRemove.click();
+            else if (typeof window.RemoveFromWishlist === 'function') window.RemoveFromWishlist(Number(appId));
+        });
+        actions.appendChild(removeButton);
+        body.append(name, review, price, details, tags, actions);
         card.append(link, body);
         return card;
     }
@@ -3083,6 +3099,12 @@ function installStyles(GM_addStyle) {
             max-width: 100%; overflow: hidden; padding: 3px 6px; border-radius: 2px;
             background: rgba(102,192,244,.12); color: #9fc7df; font-size: 9px; text-overflow: ellipsis; white-space: nowrap;
         }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-actions { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 4px; }
+        #sbe-wishlist-grid-root .sbe-wishlist-remove {
+            border: 1px solid rgba(143,152,160,.25); border-radius: 2px; padding: 4px 8px;
+            background: rgba(0,0,0,.16); color: #aebbc7; font-size: 10px; cursor: pointer;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-remove:hover { background: #8b3030; border-color: #a94747; color: #fff; }
         @media (max-width: 900px) {
             #sbe-wishlist-grid-root { width: calc(100% - 28px); }
             #sbe-wishlist-grid-root .sbe-wishlist-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
