@@ -19,6 +19,7 @@
 
     // 검색 결과 문자열은 메타데이터 참조와 사용자 지정 이름이 바뀔 때만 다시 계산합니다.
     const crackedGameSearchTextCache = new Map();
+    const crackedGameNameCollator = new Intl.Collator('ko-KR', { numeric: true, sensitivity: 'base' });
 
     function getCrackedGameSearchText(appId, metadata) {
         const key = String(appId);
@@ -54,9 +55,8 @@
         return text;
     }
 
-    function matchesCrackedGameFilters(appId) {
+    function matchesCrackedGameFilters(appId, query = crackedViewState.query.trim().toLocaleLowerCase(), selectedTagIds = null) {
         const metadata = getCrackedGameMetadata(appId);
-        const query = crackedViewState.query.trim().toLocaleLowerCase();
         if (query && !getCrackedGameSearchText(appId, metadata).includes(query)) return false;
 
         const price = getCrackedGamePriceValue(metadata);
@@ -76,7 +76,8 @@
         }
         if (crackedViewState.selectedTags.length) {
             const tagIds = new Set((metadata.tags || []).map(tag => String(tag.tagid)));
-            if (!crackedViewState.selectedTags.every(tagId => tagIds.has(String(tagId)))) return false;
+            const requiredTagIds = selectedTagIds || new Set(crackedViewState.selectedTags.map(String));
+            if (![...requiredTagIds].every(tagId => tagIds.has(tagId))) return false;
         }
         return true;
     }
@@ -84,7 +85,7 @@
     function compareCrackedGames(appIdA, appIdB) {
         const a = getCrackedGameMetadata(appIdA);
         const b = getCrackedGameMetadata(appIdB);
-        const nameCompare = getCrackedGameName(appIdA, a).localeCompare(getCrackedGameName(appIdB, b), 'ko-KR', { numeric: true, sensitivity: 'base' });
+        const nameCompare = crackedGameNameCollator.compare(getCrackedGameName(appIdA, a), getCrackedGameName(appIdB, b));
         const priceA = getCrackedGamePriceValue(a);
         const priceB = getCrackedGamePriceValue(b);
         const releaseA = Number(a.release_timestamp) || 0;
@@ -258,7 +259,9 @@
         const results = page && page.querySelector('.cracked-games-results');
         if (!results) return;
         const allIds = appIds || getMarkedAppIds();
-        const visibleIds = allIds.filter(matchesCrackedGameFilters).sort(compareCrackedGames);
+        const query = crackedViewState.query.trim().toLocaleLowerCase();
+        const selectedTagIds = new Set(crackedViewState.selectedTags.map(String));
+        const visibleIds = allIds.filter(appId => matchesCrackedGameFilters(appId, query, selectedTagIds)).sort(compareCrackedGames);
         const fragment = document.createDocumentFragment();
 
         if (crackedViewState.groupByFranchise) {
@@ -603,3 +606,22 @@
         return `${date.getFullYear()}년 ${String(date.getMonth() + 1).padStart(2, '0')}월 ${String(date.getDate()).padStart(2, '0')}일`;
     }
 
+
+    // Stable API consumed by the library UI; implementation and cache state stay in this component.
+    const GameLibrary = Object.freeze({
+        getCrackedGameMetadata,
+        getCrackedGameName,
+        getCrackedGamePriceValue,
+        getCrackedGameFranchise,
+        getCrackedGameSearchText,
+        matchesCrackedGameFilters,
+        compareCrackedGames,
+        refreshCrackedGamesControls,
+        normalizeCrackedViewFacetState,
+        applyCrackedGameViewState,
+        createCrackedGamesToolbar,
+        updateCrackedGameCard,
+        loadMissingGameMetadata,
+        createGameStatusButton,
+        formatCrackedAddedDate
+    });
