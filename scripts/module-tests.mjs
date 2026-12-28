@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { containsHangul, isValidGameName } from '../src/modules/game-name-utils.js';
+import { createGameLibraryQueryTools } from '../src/modules/game-library-query.js';
 import { createMetadataRecordTools } from '../src/modules/metadata-record.js';
 import { createBackupDataTools } from '../src/modules/backup-data.js';
 import { requestSteamJson } from '../src/modules/steam-transport.js';
@@ -90,6 +91,42 @@ try {
 
 
 
+
+
+// Game-library query, cache invalidation, filtering, and sorting tests.
+const queryState = { query: '', price: 'all', genre: 'all', franchise: 'all', developer: 'all', platform: 'all', selectedTags: [], sort: 'price-asc' };
+const queryMetadata = {
+  '10': { name: 'Alpha', final_price_cents: 1200, discount_percent: 10, developers: ['Studio A'], genres: ['Action'], platforms: { windows: true }, tags: [{ tagid: '1', name: 'Combat' }] },
+  '20': { name: 'Beta', is_free: true, developers: ['Studio B'], genres: ['Puzzle'], platforms: { windows: true }, tags: [{ tagid: '2', name: 'Logic' }] },
+  '30': { name: 'Gamma', final_price_cents: null, developers: ['Studio C'] }
+};
+const customNames = {};
+const queryTools = createGameLibraryQueryTools({
+  getMetadataCache: () => queryMetadata,
+  getCustomGameNames: () => customNames,
+  getViewState: () => queryState,
+  getAddedAt: () => ({ '10': 100, '20': 200, '30': 300 }),
+  getSafeGameName: (metadata, appId) => customNames[String(appId)] || metadata.name || ''
+});
+assert.equal(queryTools.getCrackedGamePriceValue(queryMetadata['20']), 0);
+assert.equal(queryTools.getCrackedGamePriceValue(queryMetadata['30']), null);
+assert.equal(queryTools.matchesCrackedGameFilters('10', 'studio a'), true);
+assert.equal(queryTools.matchesCrackedGameFilters('20', 'studio a'), false);
+queryState.price = 'free';
+assert.equal(queryTools.matchesCrackedGameFilters('20', ''), true);
+assert.equal(queryTools.matchesCrackedGameFilters('10', ''), false);
+queryState.price = 'all';
+queryState.selectedTags = ['1'];
+assert.equal(queryTools.matchesCrackedGameFilters('10', ''), true);
+assert.equal(queryTools.matchesCrackedGameFilters('20', ''), false);
+queryState.selectedTags = [];
+assert.ok(queryTools.compareCrackedGames('20', '10') < 0, 'Free games should sort before paid games by price.');
+assert.ok(queryTools.compareCrackedGames('10', '30') < 0, 'Unknown prices should sort after known prices.');
+const beforeRename = queryTools.getCrackedGameSearchText('10', queryMetadata['10']);
+customNames['10'] = 'Renamed title';
+const afterRename = queryTools.getCrackedGameSearchText('10', queryMetadata['10']);
+assert.notEqual(beforeRename, afterRename, 'Custom-name changes must invalidate cached search text.');
+assert.ok(afterRename.includes('renamed title'));
 
 // StoreBrowse metadata record tests with injected pure helpers.
 const metadataTools = createMetadataRecordTools({
@@ -198,4 +235,4 @@ try {
   else globalThis.Node = originalNode;
 }
 
-process.stdout.write('ESM unit tests passed: name validation, Hangul detection, metadata parsing, backup compatibility, transport retry, and DOM observer behavior.\n');
+process.stdout.write('ESM unit tests passed: name validation, Hangul detection, game-library query/sort, metadata parsing, backup compatibility, transport retry, and DOM observer behavior.\n');
