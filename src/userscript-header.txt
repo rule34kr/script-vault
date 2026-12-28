@@ -1,0 +1,22 @@
+// ==UserScript==
+// @name         Steam Bokdol Enhancer
+// @name:ko      스팀 복돌 인핸서
+// @namespace    https://github.com/rule34kr/script-vault
+// @version      5.32
+// @updateURL    https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
+// @downloadURL  https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
+// @description     Enhances the Steam Store with interactive game highlighting and a dedicated library for managing marked games. Browse your collection with search, sorting, filters, tag selection, and franchise grouping. Retrieve game details, prices, images, release dates, platforms, developers, and review scores through the Steam Web API. Includes local and cloud backup, restore, and automatic backup support.
+// @description:ko  Steam 상점에 게임 하이라이트 및 복돌 게임 관리 기능을 추가합니다. 게임을 직접 표시하거나 해제하고, 별도의 게임 목록에서 검색·정렬·가격 및 장르 필터링·태그 선택·프랜차이즈별 그룹화를 이용할 수 있습니다. Steam Web API를 통해 게임 정보, 가격, 이미지, 출시일, 지원 플랫폼, 개발사 및 평가 정보를 가져오며, 로컬·클라우드 백업과 복원 및 자동 백업 기능도 제공합니다.
+// @author       ChatGPT
+// @license      MIT
+// @icon         https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQF7MpO1Z-zamKS_eYLxaxFAnsXjCmnFq_bnw&s
+// @match        https://store.steampowered.com/*
+// @exclude      https://store.steampowered.com/wishlist/*
+// @grant        GM_setValue
+// @grant        GM_getValue
+// @grant        GM_registerMenuCommand
+// @grant        GM_addStyle
+// @grant        CAT_fileStorage
+// @grant        GM_xmlhttpRequest
+// @connect      api.steampowered.com
+// ==/UserScript==
