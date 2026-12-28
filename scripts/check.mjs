@@ -27,7 +27,7 @@ assert.ok(source.includes("const fullScanRequired = !rows.length && document.bod
 
 const entry = readFileSync(resolve(root, 'src/main.js'), 'utf8');
 for (const moduleName of ['steam-transport', 'game-name-utils', 'metadata-utils', 'runtime']) {
-  assert.ok(entry.includes(\`./modules/\${moduleName}.js\`), \`Missing ESM import: \${moduleName}\`);
+  assert.ok(entry.includes('./modules/' + moduleName + '.js'), 'Missing ESM import: ' + moduleName);
 }
 const runtime = readFileSync(resolve(root, 'src/modules/runtime.js'), 'utf8');
 assert.match(runtime, /^export function startRuntime\(\)/m, 'All stateful runtime behavior must be owned by an ESM export.');
