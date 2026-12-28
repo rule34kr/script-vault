@@ -11,7 +11,7 @@ const distribution = readFileSync(resolve(root, 'scripts/steam-bokdol-enhancer.u
 assert.equal(source, distribution, 'Built userscript must match the complete ESM source graph.');
 assert.ok(source.includes('function installStyles(GM_addStyle)'), 'Styles must be isolated in their own ESM module.');
 assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
-assert.match(source, /^\/\/ @version\s+5.43\s*$/m, 'Expected release version 5.42.');
+assert.match(source, /^\/\/ @version\s+5.43\s*$/m, 'Expected release version 5.43.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
 assert.ok(source.includes('startRuntime();'), 'The bundled ESM runtime must be started.');
 assert.equal((source.match(/GM_xmlhttpRequest\(\{/g) || []).length, 2, 'Steam API transport and wishlist actions should use the shared request permission.');
@@ -40,7 +40,7 @@ assert.ok(source.includes('include_trailers: true'), 'Steam StoreBrowse metadata
 assert.ok(source.includes("(apiKey ? 'key=' + encodeURIComponent(apiKey) + '&' : '')"), 'Steam StoreBrowse metadata must work without a Web API key.');
 assert.ok(source.includes('microtrailer_url: microtrailerUrl'), 'Wishlist preview URL must be read from StoreBrowse microtrailer metadata.');
 assert.ok(source.includes("action: action === 'remove' ? 'remove' : 'add'"), 'Wishlist mutations must send the required action parameter.');
-assert.ok(source.includes("data-wishlist-toggle"), 'Wishlist toggle buttons must use delegated click handling.');
+assert.ok(source.includes("data-wishlist-toggle"), 'Wishlist toggle buttons must expose their action state.');
 assert.ok(source.includes("replace(/\\/store_trailers\\/steam\\/apps\\//i, '/store_trailers/')"), 'Steam microtrailer URLs must normalize the /steam/apps/ path prefix.');
 assert.ok(source.includes("include_trailers: true"), 'StoreBrowse requests must include trailer metadata.');
 assert.ok(source.includes('metadata.final_formatted'), 'Wishlist prices must come from Korean Steam API metadata.');
