@@ -38,6 +38,7 @@ jobs:
           test -f src/modules/metadata-utils.js
           test -f src/modules/styles.js
           test -f src/modules/backup-data.js
+          test -f src/modules/metadata-record.js
           test -f src/modules/highlight-mutation-observer.js
           test -f src/modules/runtime.js
           node --check src/main.js
@@ -46,6 +47,7 @@ jobs:
           node --check src/modules/metadata-utils.js
           node --check src/modules/styles.js
           node --check src/modules/backup-data.js
+          node --check src/modules/metadata-record.js
           node --check src/modules/highlight-mutation-observer.js
           node --check src/modules/runtime.js
       - name: Build userscript
