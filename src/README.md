@@ -24,4 +24,4 @@ npm run build
 npm test
 ```
 
-The build validates named imports and exports, bundles all modules into the userscript IIFE, and writes `scripts/steam-bokdol-enhancer.user.js`. GitHub Actions runs syntax checks, static regression assertions, unit tests for pure modules and Steam transport, and publishes the generated userscript on pushes to `main`.
+The test suite also exercises the injected DOM observer with a lightweight fake DOM/clock harness, including the app-detail recovery scan. The build validates named imports and exports, bundles all modules into the userscript IIFE, and writes `scripts/steam-bokdol-enhancer.user.js`. GitHub Actions runs syntax checks, static regression assertions, unit tests for pure modules and Steam transport, and publishes the generated userscript on pushes to `main`.
