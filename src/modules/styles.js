@@ -358,6 +358,63 @@ export function installStyles(GM_addStyle) {
             background: #365d7a;
             color: #ffffff;
         }
+        #sbe-wishlist-grid-root {
+            width: min(1200px, calc(100% - 40px));
+            margin: 22px auto 34px;
+            color: #c7d5e0;
+            font-family: Arial, Helvetica, sans-serif;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-heading {
+            display: flex; align-items: baseline; gap: 12px; margin: 0 0 14px;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-heading h2 {
+            margin: 0; color: #fff; font-size: 20px; font-weight: 600;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-count { color: #8f98a0; font-size: 12px; }
+        #sbe-wishlist-grid-root .sbe-wishlist-grid {
+            display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px;
+        }
+        #wishlist_ctn .wishlist_row.sbe-wishlist-native-hidden { display: none !important; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card {
+            display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+            background: #243447; box-shadow: 0 2px 8px rgba(0,0,0,.22);
+            transition: transform .16s ease, background .16s ease;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-card:hover { transform: translateY(-3px); background: #2b4056; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-link { display: block; color: inherit; text-decoration: none; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-image-wrap {
+            width: 100%; aspect-ratio: 460 / 215; overflow: hidden; background: #17212d;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-image { display: block; width: 100%; height: 100%; object-fit: cover; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-body {
+            display: flex; flex: 1 1 auto; min-width: 0; flex-direction: column; gap: 5px; padding: 10px;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-name {
+            display: -webkit-box; overflow: hidden; min-height: 2.4em; max-height: 2.4em;
+            color: #e5eaf0; font-size: 13px; line-height: 1.2; font-weight: 600;
+            text-decoration: none; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+        }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-name:hover { color: #66c0f4; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-review { color: #8f98a0; font-size: 10.5px; line-height: 1.3; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-review.positive { color: #a4d007; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-review.mixed { color: #d6b65c; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-review.negative { color: #d97970; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-price { color: #c6d4df; font-size: 12px; font-weight: 600; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-price.discounted { color: #a4d007; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-details { display: flex; flex-wrap: wrap; gap: 4px 9px; color: #8292a2; font-size: 10px; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-tags span {
+            max-width: 100%; overflow: hidden; padding: 3px 6px; border-radius: 2px;
+            background: rgba(102,192,244,.12); color: #9fc7df; font-size: 9px; text-overflow: ellipsis; white-space: nowrap;
+        }
+        @media (max-width: 900px) {
+            #sbe-wishlist-grid-root { width: calc(100% - 28px); }
+            #sbe-wishlist-grid-root .sbe-wishlist-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+            #sbe-wishlist-grid-root .sbe-wishlist-card-body { padding: 7px; }
+        }
+        @media (max-width: 600px) {
+            #sbe-wishlist-grid-root .sbe-wishlist-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+        }
         #cracked_games_page .cracked-games-grid {
             display: grid;
             grid-template-columns: repeat(5, minmax(0, 1fr));
