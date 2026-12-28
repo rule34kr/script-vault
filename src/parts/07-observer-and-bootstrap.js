@@ -1,4 +1,3 @@
-/* Mutation observer and runtime bootstrap — ordered source fragment; shared IIFE scope is intentional. */
     function closeBackupPanel() {
         const overlay = document.getElementById('cracked_backup_overlay');
         if (overlay) overlay.remove();
