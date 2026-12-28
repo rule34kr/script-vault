@@ -34,12 +34,59 @@
         return new Promise(resolve => window.setTimeout(resolve, milliseconds));
     }
 
-    function steamWebApiRequest(appIds, language, retryCount = 2) {
-        const apiKey = getSteamApiKey();
-        if (!apiKey) return Promise.reject(new Error('Steam Web API 키가 설정되지 않았습니다. 설정 패널에서 입력하세요.'));
+    // Steam API의 공통 전송·재시도 흐름을 한 곳에서 관리합니다.
+    // 엔드포인트별 URL, 응답 검증, 재시도 간격, 사용자 메시지는 호출부에서 지정합니다.
+    function requestSteamJson({
+        url,
+        timeout,
+        retryCount,
+        retryDelay,
+        httpErrorPrefix,
+        parseResponse,
+        networkErrorMessage,
+        timeoutErrorMessage
+    }) {
         if (typeof GM_xmlhttpRequest !== 'function') {
             return Promise.reject(new Error('GM_xmlhttpRequest 권한이 없습니다. Tampermonkey 스크립트를 다시 저장하고 권한을 확인하세요.'));
         }
+
+        return new Promise((resolve, reject) => {
+            let attempt = 0;
+            const retryOrReject = (error, finalMessage = null) => {
+                if (attempt <= retryCount) {
+                    delay(retryDelay(attempt)).then(send);
+                } else {
+                    reject(finalMessage ? new Error(finalMessage) : error);
+                }
+            };
+            const send = () => {
+                attempt++;
+                GM_xmlhttpRequest({
+                    method: 'GET',
+                    url,
+                    timeout,
+                    headers: { 'Accept': 'application/json' },
+                    onload: response => {
+                        try {
+                            if (response.status < 200 || response.status >= 300) {
+                                throw new Error(`${httpErrorPrefix} HTTP ${response.status}`);
+                            }
+                            resolve(parseResponse(JSON.parse(response.responseText)));
+                        } catch (error) {
+                            retryOrReject(error);
+                        }
+                    },
+                    onerror: () => retryOrReject(new Error(networkErrorMessage), networkErrorMessage),
+                    ontimeout: () => retryOrReject(new Error(timeoutErrorMessage), timeoutErrorMessage)
+                });
+            };
+            send();
+        });
+    }
+
+    function steamWebApiRequest(appIds, language, retryCount = 2) {
+        const apiKey = getSteamApiKey();
+        if (!apiKey) return Promise.reject(new Error('Steam Web API 키가 설정되지 않았습니다. 설정 패널에서 입력하세요.'));
 
         const payload = {
             ids: appIds.map(appId => ({ appid: Number(appId) })),
@@ -59,53 +106,29 @@
             'key=' + encodeURIComponent(apiKey) +
             '&format=json&input_json=' + encodeURIComponent(JSON.stringify(payload));
 
-        return new Promise((resolve, reject) => {
-            let attempt = 0;
-            const send = () => {
-                attempt++;
-                GM_xmlhttpRequest({
-                    method: 'GET',
-                    url,
-                    timeout: 20000,
-                    headers: { 'Accept': 'application/json' },
-                    onload: response => {
-                        try {
-                            if (response.status < 200 || response.status >= 300) {
-                                throw new Error(`Steam Web API HTTP ${response.status}`);
-                            }
-                            const parsed = JSON.parse(response.responseText);
-                            const items = parsed && parsed.response && parsed.response.store_items;
-                            if (!Array.isArray(items)) {
-                                const message = parsed && (parsed.error || parsed.message || parsed.response && parsed.response.error);
-                                throw new Error(message ? String(message) : 'Steam Web API 응답에 store_items가 없습니다. API 키 또는 응답 형식을 확인하세요.');
-                            }
-                            resolve(items);
-                        } catch (error) {
-                            if (attempt <= retryCount) {
-                                delay(700 * Math.pow(2, attempt - 1)).then(send);
-                            } else {
-                                reject(error);
-                            }
-                        }
-                    },
-                    onerror: () => {
-                        if (attempt <= retryCount) delay(700 * Math.pow(2, attempt - 1)).then(send);
-                        else reject(new Error('Steam Web API 네트워크 요청에 실패했습니다.'));
-                    },
-                    ontimeout: () => {
-                        if (attempt <= retryCount) delay(700 * Math.pow(2, attempt - 1)).then(send);
-                        else reject(new Error('Steam Web API 요청 시간이 초과되었습니다.'));
-                    }
-                });
-            };
-            send();
+        return requestSteamJson({
+            url,
+            timeout: 20000,
+            retryCount,
+            retryDelay: attempt => 700 * Math.pow(2, attempt - 1),
+            httpErrorPrefix: 'Steam Web API',
+            parseResponse: parsed => {
+                const items = parsed && parsed.response && parsed.response.store_items;
+                if (!Array.isArray(items)) {
+                    const message = parsed && (parsed.error || parsed.message || parsed.response && parsed.response.error);
+                    throw new Error(message ? String(message) : 'Steam Web API 응답에 store_items가 없습니다. API 키 또는 응답 형식을 확인하세요.');
+                }
+                return items;
+            },
+            networkErrorMessage: 'Steam Web API 네트워크 요청에 실패했습니다.',
+            timeoutErrorMessage: 'Steam Web API 요청 시간이 초과되었습니다.'
         });
     }
 
     function steamLocalizedTagNamesRequest(tagIds, language = 'koreana', retryCount = 1) {
         const apiKey = getSteamApiKey();
         if (!apiKey) return Promise.reject(new Error('Steam Web API 키가 설정되지 않았습니다.'));
-        const ids = [...new Set((tagIds || []).map(value => String(value)).filter(value => /^\d+$/.test(value)))];
+        const ids = [...new Set((tagIds || []).map(value => String(value)).filter(value => /^\\d+$/.test(value)))];
         if (!ids.length) return Promise.resolve([]);
         const params = new URLSearchParams();
         params.set('key', apiKey);
@@ -113,40 +136,19 @@
         ids.forEach((tagId, index) => params.set(`tagids[${index}]`, tagId));
         const url = `https://api.steampowered.com/IStoreService/GetLocalizedNameForTags/v1/?${params.toString()}`;
 
-        return new Promise((resolve, reject) => {
-            let attempt = 0;
-            const send = () => {
-                attempt++;
-                GM_xmlhttpRequest({
-                    method: 'GET',
-                    url,
-                    timeout: 15000,
-                    headers: { 'Accept': 'application/json' },
-                    onload: response => {
-                        try {
-                            if (response.status < 200 || response.status >= 300) {
-                                throw new Error(`Steam 태그 이름 API HTTP ${response.status}`);
-                            }
-                            const parsed = JSON.parse(response.responseText);
-                            const tags = parsed && parsed.response && parsed.response.tags;
-                            if (!Array.isArray(tags)) throw new Error('Steam 태그 이름 API 응답 형식이 올바르지 않습니다.');
-                            resolve(tags);
-                        } catch (error) {
-                            if (attempt <= retryCount) delay(500 * attempt).then(send);
-                            else reject(error);
-                        }
-                    },
-                    onerror: () => {
-                        if (attempt <= retryCount) delay(500 * attempt).then(send);
-                        else reject(new Error('Steam 태그 이름 조회에 실패했습니다.'));
-                    },
-                    ontimeout: () => {
-                        if (attempt <= retryCount) delay(500 * attempt).then(send);
-                        else reject(new Error('Steam 태그 이름 조회 시간이 초과되었습니다.'));
-                    }
-                });
-            };
-            send();
+        return requestSteamJson({
+            url,
+            timeout: 15000,
+            retryCount,
+            retryDelay: attempt => 500 * attempt,
+            httpErrorPrefix: 'Steam 태그 이름 API',
+            parseResponse: parsed => {
+                const tags = parsed && parsed.response && parsed.response.tags;
+                if (!Array.isArray(tags)) throw new Error('Steam 태그 이름 API 응답 형식이 올바르지 않습니다.');
+                return tags;
+            },
+            networkErrorMessage: 'Steam 태그 이름 조회에 실패했습니다.',
+            timeoutErrorMessage: 'Steam 태그 이름 조회 시간이 초과되었습니다.'
         });
     }
 
