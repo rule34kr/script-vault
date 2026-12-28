@@ -30,13 +30,16 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Verify focused source components
+      - name: Verify ESM modules and runtime components
         working-directory: ${{ runner.temp }}/source
         run: |
+          test -f src/main.js
+          test -f src/modules/steam-transport.js
+          test -f src/modules/game-name-utils.js
           test "$(find src/parts -maxdepth 1 -name '*.js' | wc -l)" -eq 10
-          test -f src/parts/04-image-loader.js
-          test -f src/parts/05-game-library.js
-          test -f src/parts/06-game-library-ui.js
+          node --check src/main.js
+          node --check src/modules/steam-transport.js
+          node --check src/modules/game-name-utils.js
       - name: Build userscript
         working-directory: ${{ runner.temp }}/source
         run: |
@@ -48,7 +51,8 @@ jobs:
         run: |
           node --check scripts/build.mjs
           node --check scripts/check.mjs
+          node --check scripts/module-tests.mjs
           node --check scripts/steam-bokdol-enhancer.user.js
-      - name: Run static regression checks
+      - name: Run static and unit regression checks
         working-directory: ${{ runner.temp }}/source
         run: npm test
