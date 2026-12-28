@@ -1768,7 +1768,8 @@ export function startRuntime() {
     // 내부 정규화 함수는 기존 구현을 유지해 구버전 JSON 호환성을 보존합니다.
     const BackupManager = Object.freeze({
         createSnapshot: getBackupGameData,
-        createPayload: buildBackupData,
+        // Include dates from their separate userscript storage record in every backup.
+        createPayload: data => buildBackupData(data, gameAddedAt),
         normalize: normalizeBackupSnapshot,
         serialize: serializeGameData,
         parse: parseBackupData,
