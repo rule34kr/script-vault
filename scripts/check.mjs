@@ -11,7 +11,7 @@ const distribution = readFileSync(resolve(root, 'scripts/steam-bokdol-enhancer.u
 assert.equal(source, distribution, 'Built userscript must match the complete ESM source graph.');
 assert.ok(source.includes('function installStyles(GM_addStyle)'), 'Styles must be isolated in their own ESM module.');
 assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
-assert.match(source, /^\/\/ @version\s+5.41\s*$/m, 'Expected release version 5.41.');
+assert.match(source, /^\/\/ @version\s+5.42\s*$/m, 'Expected release version 5.42.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
 assert.ok(source.includes('startRuntime();'), 'The bundled ESM runtime must be started.');
 assert.equal((source.match(/GM_xmlhttpRequest\(\{/g) || []).length, 2, 'Steam API transport and wishlist actions should use the shared request permission.');
@@ -37,6 +37,7 @@ assert.ok(source.includes('wishlistRemovedAppIds'), 'Wishlist removals must rema
 assert.ok(source.includes("action === 'remove' ? 'removefrom' : 'add'"), 'Wishlist removal must use Steam removefromwishlist endpoint.');
 assert.ok(source.includes('getWishlistVideoUrl'), 'Wishlist cards must support Steam trailer hover previews.');
 assert.ok(source.includes('include_trailers: true'), 'Steam StoreBrowse metadata must include trailer assets.');
+assert.ok(source.includes("(apiKey ? 'key=' + encodeURIComponent(apiKey) + '&' : '')"), 'Steam StoreBrowse metadata must work without a Web API key.');
 assert.ok(source.includes('microtrailer_url: microtrailerUrl'), 'Wishlist preview URL must be read from StoreBrowse microtrailer metadata.');
 assert.ok(source.includes("action: action === 'remove' ? 'remove' : 'add'"), 'Wishlist mutations must send the required action parameter.');
 assert.ok(source.includes("data-wishlist-toggle"), 'Wishlist toggle buttons must use delegated click handling.');
