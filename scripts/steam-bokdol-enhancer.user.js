@@ -506,7 +506,7 @@ function startRuntime() {
             reviewCount: countMatch ? Number(countMatch[1].replace(/,/g, '')) : NaN,
             release,
             tags,
-            price: priceNode?.textContent.replace(/\s+/g, ' ').trim() || '',
+            price: priceNode?.getAttribute('aria-label') || priceNode?.textContent.replace(/\s+/g, ' ').trim() || '',
             addedDate,
             removeButton
         };
@@ -521,8 +521,8 @@ function startRuntime() {
 
         const link = document.createElement('a');
         link.className = 'sbe-wishlist-card-link';
-        link.href = \`/app/\${encodeURIComponent(appId)}/\`;
-        link.setAttribute('aria-label', native.name || getSafeGameName(metadata, appId) || \`App \${appId}\`);
+        link.href = `/app/${encodeURIComponent(appId)}/`;
+        link.setAttribute('aria-label', native.name || getSafeGameName(metadata, appId) || `App ${appId}`);
 
         const imageWrap = document.createElement('div');
         imageWrap.className = 'sbe-wishlist-card-image-wrap';
@@ -541,14 +541,14 @@ function startRuntime() {
         const name = document.createElement('a');
         name.className = 'sbe-wishlist-card-name';
         name.href = link.href;
-        name.textContent = native.name || getSafeGameName(metadata, appId) || \`App \${appId}\`;
+        name.textContent = native.name || getSafeGameName(metadata, appId) || `App ${appId}`;
 
         const review = document.createElement('div');
         review.className = 'sbe-wishlist-card-review';
         const percent = Number.isFinite(native.reviewPercent) ? native.reviewPercent : Number(metadata.review_percent_positive);
         const reviewCount = Number.isFinite(native.reviewCount) ? native.reviewCount : Number(metadata.review_count);
         if (Number.isFinite(percent) && Number.isFinite(reviewCount) && reviewCount > 0) {
-            review.textContent = \`평가 \${percent}% 긍정 · \${reviewCount.toLocaleString('ko-KR')}개\`;
+            review.textContent = `평가 ${percent}% 긍정 · ${reviewCount.toLocaleString('ko-KR')}개`;
             review.classList.add(percent >= 80 ? 'positive' : percent >= 60 ? 'mixed' : 'negative');
         } else {
             review.textContent = native.reviewText || '평가 정보 없음';
@@ -568,7 +568,7 @@ function startRuntime() {
         const developer = Array.isArray(metadata.developers) ? metadata.developers.slice(0, 2).join(', ') : '';
         const release = native.release || (Number(metadata.release_timestamp) > 0
             ? new Date(Number(metadata.release_timestamp) * 1000).toLocaleDateString('ko-KR') : '');
-        [developer, release, native.addedDate ? \`찜한 날짜: \${native.addedDate}\` : ''].filter(Boolean).forEach(value => {
+        [developer, release, native.addedDate ? `찜한 날짜: ${native.addedDate}` : ''].filter(Boolean).forEach(value => {
             const item = document.createElement('span');
             item.textContent = value;
             details.appendChild(item);
@@ -606,7 +606,7 @@ function startRuntime() {
     function updateWishlistGridCard(appId, row) {
         const root = document.getElementById(WISHLIST_GRID_ROOT_ID);
         if (!root) return;
-        const previous = root.querySelector(\`.sbe-wishlist-card[data-app-id="\${appId}"]\`);
+        const previous = root.querySelector(`.sbe-wishlist-card[data-app-id="${appId}"]`);
         const next = createWishlistGameCard(appId, row);
         if (previous) previous.replaceWith(next);
         else root.querySelector('.sbe-wishlist-grid')?.appendChild(next);
@@ -664,7 +664,7 @@ function startRuntime() {
                 if (appId) appRows.set(appId, row);
             });
             const appIds = [...appRows.keys()];
-            root.querySelector('.sbe-wishlist-count').textContent = \`\${appIds.length}개 게임\`;
+            root.querySelector('.sbe-wishlist-count').textContent = `${appIds.length}개 게임`;
             const existing = new Map(Array.from(grid.querySelectorAll('.sbe-wishlist-card')).map(card => [card.dataset.appId, card]));
             appIds.forEach(appId => {
                 const row = appRows.get(appId);
