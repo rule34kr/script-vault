@@ -149,8 +149,8 @@
         const items = [koreanItem, englishItem].filter(item => item && Number(item.success) !== 0);
 
         const imageCandidates = [
-            ...getStoreItemImageUrls(koreanItem, appId),
-            ...getStoreItemImageUrls(englishItem, appId)
+            ...ImageLoader.getStoreItemImageUrls(koreanItem, appId),
+            ...ImageLoader.getStoreItemImageUrls(englishItem, appId)
         ];
         const uniqueImageCandidates = [...new Set(imageCandidates)];
         const imageUrl = uniqueImageCandidates[0] || cached.header_image || '';
@@ -245,7 +245,7 @@
         const fallbackIds = appIds.filter(appId => {
             const item = koreanById.get(String(appId));
             // 한국어 이름이 있어도 이미지 에셋이 빠졌다면 영어 응답에서 이미지 메타데이터를 보완합니다.
-            return !hasValidKoreanMetadataName(item, appId) || !hasStoreImageAssets(item);
+            return !hasValidKoreanMetadataName(item, appId) || !ImageLoader.hasStoreImageAssets(item);
         });
 
         let englishById = new Map();
