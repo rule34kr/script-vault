@@ -2,7 +2,7 @@
 // @name         Steam Bokdol Enhancer
 // @name:ko      스팀 복돌 인핸서
 // @namespace    https://github.com/rule34kr/script-vault
-// @version      5.41
+// @version      5.42
 // @updateURL    https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @downloadURL  https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @description     Enhances the Steam Store with interactive game highlighting and a dedicated library for managing marked games. Browse your collection with search, sorting, filters, tag selection, and franchise grouping. Retrieve game details, prices, images, release dates, platforms, developers, and review scores through the Steam Web API. Includes local and cloud backup, restore, and automatic backup support.
@@ -497,7 +497,7 @@ function startRuntime() {
 
         const request = (async () => {
             let metadata = gameMetadataCache[id] || {};
-            if (!metadata.microtrailer_url && getSteamApiKey()) {
+            if (!metadata.microtrailer_url) {
                 await fetchMetadataBatch([id]);
                 metadata = gameMetadataCache[id] || {};
             }
@@ -712,7 +712,6 @@ function startRuntime() {
     }
 
     async function loadWishlistMetadata(appIds, renderToken) {
-        if (!getSteamApiKey()) return;
         const missing = appIds.filter(appId => !isMetadataFresh(gameMetadataCache[appId]));
         for (let index = 0; index < missing.length; index += STEAM_METADATA_BATCH_SIZE) {
             if (!isWishlistPage() || renderToken !== wishlistGridRenderToken) return;
@@ -886,7 +885,6 @@ function startRuntime() {
 
     function steamWebApiRequest(appIds, language, retryCount = 2) {
         const apiKey = getSteamApiKey();
-        if (!apiKey) return Promise.reject(new Error('Steam Web API 키가 설정되지 않았습니다. 설정 패널에서 입력하세요.'));
 
         const payload = {
             ids: appIds.map(appId => ({ appid: Number(appId) })),
@@ -904,8 +902,8 @@ function startRuntime() {
             }
         };
         const url = 'https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?' +
-            'key=' + encodeURIComponent(apiKey) +
-            '&format=json&input_json=' + encodeURIComponent(JSON.stringify(payload));
+            (apiKey ? 'key=' + encodeURIComponent(apiKey) + '&' : '') +
+            'format=json&input_json=' + encodeURIComponent(JSON.stringify(payload));
 
         return requestSteamJson({
             url,
