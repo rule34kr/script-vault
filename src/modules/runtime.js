@@ -344,7 +344,23 @@ export function startRuntime() {
             chip.textContent = label;
             tags.appendChild(chip);
         });
-        body.append(name, review, price, details, tags);
+        const actions = document.createElement('div');
+        actions.className = 'sbe-wishlist-card-actions';
+        const removeButton = document.createElement('button');
+        removeButton.type = 'button';
+        removeButton.className = 'sbe-wishlist-remove';
+        removeButton.textContent = '찜 해제';
+        removeButton.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            const nativeRemove = row && row.querySelector(
+                '.wishlist_delete, .wishlist_remove, button[onclick*="RemoveFromWishlist"], a[onclick*="RemoveFromWishlist"]'
+            );
+            if (nativeRemove) nativeRemove.click();
+            else if (typeof window.RemoveFromWishlist === 'function') window.RemoveFromWishlist(Number(appId));
+        });
+        actions.appendChild(removeButton);
+        body.append(name, review, price, details, tags, actions);
         card.append(link, body);
         return card;
     }
