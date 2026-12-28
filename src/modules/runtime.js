@@ -285,42 +285,22 @@ export function startRuntime() {
     }
 
     function getWishlistVideoUrl(appId) {
-        if (wishlistMovieCache.has(appId)) return wishlistMovieCache.get(appId);
-        const request = requestSteamJson({
-            url: `https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(appId)}&cc=kr&l=koreana`,
-            timeout: 15000,
-            retryCount: 1,
-            retryDelay: () => 500,
-            httpErrorPrefix: 'Steam Store API',
-            parseResponse: parsed => {
-                const movies = parsed?.[appId]?.success && Array.isArray(parsed[appId]?.data?.movies)
-                    ? parsed[appId].data.movies : [];
-                const movie = movies.find(item => item && (item.mp4 || item.webm));
-                if (!movie) return '';
-                const sources = [movie.webm?.['480'], movie.webm?.max, movie.mp4?.['480'], movie.mp4?.max];
-                const trailerUrl = sources.find(value => typeof value === 'string' && /^https?:\/\//i.test(value));
-                if (!trailerUrl) return '';
-                try {
-                    const microtrailer = new URL(trailerUrl);
-                    if (!/(^|\/)store_trailers\//i.test(microtrailer.pathname)) return '';
-                    microtrailer.pathname = microtrailer.pathname
-                        .replace(/\/store_trailers\/steam\/apps\/(\d+)\//i, '/store_trailers/$1/')
-                        .replace(/\/[^/]+$/, '/microtrailer.webm');
-                    microtrailer.hostname = 'video.fastly.steamstatic.com';
-                    microtrailer.search = '';
-                    microtrailer.hash = '';
-                    return microtrailer.href;
-                } catch (error) {
-                    return '';
-                }
-            },
-            networkErrorMessage: 'Steam 영상 정보를 불러오지 못했습니다.',
-            timeoutErrorMessage: 'Steam 영상 정보 요청 시간이 초과되었습니다.'
-        }).catch(error => {
-            wishlistMovieCache.delete(appId);
+        const id = String(appId);
+        const cached = wishlistMovieCache.get(id);
+        if (cached) return cached;
+
+        const request = (async () => {
+            let metadata = gameMetadataCache[id] || {};
+            if (!metadata.microtrailer_url && getSteamApiKey()) {
+                await fetchMetadataBatch([id]);
+                metadata = gameMetadataCache[id] || {};
+            }
+            return typeof metadata.microtrailer_url === 'string' ? metadata.microtrailer_url : '';
+        })().catch(error => {
+            wishlistMovieCache.delete(id);
             throw error;
         });
-        wishlistMovieCache.set(appId, request);
+        wishlistMovieCache.set(id, request);
         return request;
     }
 
@@ -336,7 +316,7 @@ export function startRuntime() {
         const sessionId = String(window.g_sessionID || document.querySelector('input[name="sessionid"]')?.value || '');
         if (!sessionId) return Promise.reject(new Error('Steam 세션 정보를 찾을 수 없습니다. 로그인 상태를 확인하세요.'));
         if (typeof GM_xmlhttpRequest !== 'function') return Promise.reject(new Error('GM_xmlhttpRequest 권한이 없습니다.'));
-        const data = new URLSearchParams({ sessionid: sessionId, appid: String(appId) }).toString();
+        const data = new URLSearchParams({ sessionid: sessionId, appid: String(appId), action: action === 'remove' ? 'remove' : 'add' }).toString();
         return new Promise((resolve, reject) => {
             GM_xmlhttpRequest({
                 method: 'POST',
@@ -346,11 +326,14 @@ export function startRuntime() {
                 responseType: 'json',
                 onload: response => {
                     let payload = response.response;
+                    if (typeof payload === 'string') {
+                        try { payload = JSON.parse(payload); } catch (error) { /* handled below */ }
+                    }
                     if (!payload && response.responseText) {
                         try { payload = JSON.parse(response.responseText); } catch (error) { /* handled below */ }
                     }
                     const success = response.status >= 200 && response.status < 300 &&
-                        (payload?.success === true || payload?.success === 1 || payload?.success === '1');
+                        (payload == null || payload?.success === true || payload?.success === 1 || payload?.success === '1');
                     if (success) resolve(true);
                     else reject(new Error(payload?.error || `Steam 찜 목록 ${action === 'add' ? '추가' : '해제'}에 실패했습니다. (HTTP ${response.status})`));
                 },
@@ -506,11 +489,7 @@ export function startRuntime() {
         toggleButton.className = 'sbe-wishlist-toggle';
         updateWishlistToggleButton(toggleButton, id);
         toggleButton.disabled = wishlistBusyAppIds.has(id);
-        toggleButton.addEventListener('click', event => {
-            event.preventDefault();
-            event.stopPropagation();
-            toggleWishlistState(id, toggleButton);
-        });
+        toggleButton.dataset.wishlistToggle = id;
         footer.append(addedDate, toggleButton);
         body.append(name, price, review, tags, footer);
         card.append(link, body);
@@ -576,6 +555,18 @@ export function startRuntime() {
                 root.innerHTML = '<div class="sbe-wishlist-heading"><h2>찜 목록</h2><span class="sbe-wishlist-count"></span></div><div class="sbe-wishlist-grid"></div>';
             }
             if (root.parentElement !== host || (anchor !== root && root.nextElementSibling !== anchor)) host.insertBefore(root, anchor);
+
+            if (root.dataset.wishlistEventsBound !== 'true') {
+                root.addEventListener('click', event => {
+                    const button = event.target instanceof Element ? event.target.closest('.sbe-wishlist-toggle[data-wishlist-toggle]') : null;
+                    if (!button || !root.contains(button)) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    event.stopImmediatePropagation();
+                    toggleWishlistState(button.dataset.wishlistToggle, button);
+                }, true);
+                root.dataset.wishlistEventsBound = 'true';
+            }
 
             const grid = root.querySelector('.sbe-wishlist-grid');
             const appIds = [...wishlistSessionAppIds];
@@ -700,6 +691,7 @@ export function startRuntime() {
                 include_release: true,
                 include_platforms: true,
                 include_reviews: true,
+                include_trailers: true,
                 include_tag_count: STEAM_TAGS_PER_GAME,
                 include_all_purchase_options: true,
                 include_best_purchase_option: true
