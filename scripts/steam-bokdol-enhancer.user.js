@@ -3110,6 +3110,7 @@ function installStyles(GM_addStyle) {
             display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px;
         }
         #wishlist_ctn .wishlist_row.sbe-wishlist-native-hidden { display: none !important; }
+        [data-rfd-droppable-id="droppable"].sbe-wishlist-native-hidden { display: none !important; }
         #sbe-wishlist-grid-root .sbe-wishlist-card {
             display: flex; flex-direction: column; min-width: 0; overflow: hidden;
             background: #243447; box-shadow: 0 2px 8px rgba(0,0,0,.22);
