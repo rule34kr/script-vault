@@ -52,7 +52,7 @@ export function createBundle() {
   const headerMatch = sourceParts[0].match(/^\/\/ ==UserScript==[\s\S]*?^\/\/ ==\/UserScript==\r?\n/m);
   if (!headerMatch) throw new Error('Userscript metadata block is missing.');
   const metadata = headerMatch[0];
-  if (!/^\/\/ @version\s+5\.31\s*$/m.test(metadata)) {
+  if (!/^\/\/ @version\s+5\.32\s*$/m.test(metadata)) {
     throw new Error('Unexpected userscript version; update the version assertion before building.');
   }
 
