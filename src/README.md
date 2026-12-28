@@ -7,6 +7,7 @@ The installable artifact remains `scripts/steam-bokdol-enhancer.user.js`. The so
 - `src/main.js` — named-import entry manifest used by the userscript bundler.
 - `src/modules/steam-transport.js` — shared JSON request transport, retry, timeout, and delay helper.
 - `src/modules/game-name-utils.js` — pure game-name validation and Hangul detection helpers.
+- `src/modules/metadata-utils.js` — pure StoreBrowse purchase, developer, tag, release, platform, and review parsers.
 
 The module files use native `export` declarations and are imported by the entry manifest. The project-specific build linker validates every named import/export, places module implementations inside the userscript IIFE, and emits the existing single-file installable userscript. No runtime module loading or additional userscript grants are required.
 
