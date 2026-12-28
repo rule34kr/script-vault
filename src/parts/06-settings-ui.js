@@ -1,4 +1,3 @@
-/* Settings and backup dialog UI — ordered source fragment; shared IIFE scope is intentional. */
     function getBackupGameData() {
         const snapshot = { ...(highlightedGames || {}) };
         Object.keys(pendingUnmarkGames).forEach(appId => delete snapshot[appId]);
