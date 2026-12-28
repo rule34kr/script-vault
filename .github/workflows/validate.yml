@@ -18,6 +18,11 @@ jobs:
           node-version: 20
       - name: Build userscript
         run: npm run build
+      - name: Check JavaScript syntax
+        run: |
+          node --check scripts/build.mjs
+          node --check scripts/check.mjs
+          node --check scripts/steam-bokdol-enhancer.user.js
       - name: Run static regression checks
         run: npm test
       - name: Verify committed distribution is up to date
