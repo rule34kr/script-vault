@@ -22,6 +22,7 @@ Requires Node.js 18 or newer. Run:
 
 ```sh
 npm run build
+npm test
 ```
 
 The build writes the single-file userscript to `scripts/steam-bokdol-enhancer.user.js`, which is the existing ScriptCat update/download target. When changing the userscript version, update the version assertion in `scripts/build.mjs` as well.
