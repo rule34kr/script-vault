@@ -11,10 +11,10 @@ const distribution = readFileSync(resolve(root, 'scripts/steam-bokdol-enhancer.u
 assert.equal(source, distribution, 'Built userscript must match the complete ESM source graph.');
 assert.ok(source.includes('function installStyles(GM_addStyle)'), 'Styles must be isolated in their own ESM module.');
 assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
-assert.match(source, /^\/\/ @version\s+5.38\s*$/m, 'Expected release version 5.38.');
+assert.match(source, /^\/\/ @version\s+5.39\s*$/m, 'Expected release version 5.39.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
 assert.ok(source.includes('startRuntime();'), 'The bundled ESM runtime must be started.');
-assert.equal((source.match(/GM_xmlhttpRequest\(\{/g) || []).length, 1, 'Steam API transport should be centralized.');
+assert.equal((source.match(/GM_xmlhttpRequest\(\{/g) || []).length, 2, 'Steam API transport and wishlist actions should use the shared request permission.');
 assert.ok(source.includes("CUSTOM_GAME_NAMES_STORAGE_KEY = 'crackedGameCustomNames'"), 'Custom game names must use independent storage.');
 assert.ok(source.includes('__crackedGameAddedAt') && source.includes('__crackedGameCustomNames'), 'Legacy backup payload fields must remain supported.');
 assert.ok(source.includes('customNames: snapshot.customNames'), 'Serialized backups must retain custom game names.');
@@ -33,7 +33,10 @@ assert.ok(source.includes("const fullScanRequired = !rows.length && document.bod
 assert.ok(source.includes('[data-rfd-draggable-id^="WishlistItem-"]'), 'Wishlist cards must support the current Steam draggable item structure.');
 assert.ok(source.includes('.as-note[data-appid]'), 'Wishlist app IDs must be read from the current Steam note element.');
 assert.ok(source.includes('[data-rfd-droppable-id="droppable"]'), 'Wishlist grid must replace the current Steam droppable list.');
-assert.ok(source.includes("button.textContent.trim() === '삭제'"), 'Wishlist removal must use Steam\'s native delete button.');
+assert.ok(source.includes('wishlistRemovedAppIds'), 'Wishlist removals must remain reversible in the current grid session.');
+assert.ok(source.includes('https://store.steampowered.com/api/${action}towishlist'), 'Wishlist add/remove must use Steam wishlist endpoints.');
+assert.ok(source.includes('getWishlistVideoUrl'), 'Wishlist cards must support Steam trailer hover previews.');
+assert.ok(source.includes('metadata.final_formatted'), 'Wishlist prices must come from Korean Steam API metadata.');
 
 const entry = readFileSync(resolve(root, 'src/main.js'), 'utf8');
 for (const moduleName of ['steam-transport', 'game-name-utils', 'metadata-utils', 'highlight-mutation-observer', 'styles', 'backup-data', 'metadata-record', 'game-library-query', 'runtime']) {
