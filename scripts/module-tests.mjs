@@ -96,7 +96,7 @@ const metadataTools = createMetadataRecordTools({
   cacheVersion: 5,
   genreTagAliases: [{ label: 'Action', aliases: ['action'] }],
   isValidGameName: (name, appId) => typeof name === 'string' && !!name.trim() && name.trim() !== String(appId),
-  containsHangul: value => /[\\uAC00-\\uD7A3]/.test(String(value || '')),
+  containsHangul: value => /[가-힣]/.test(String(value || '')),
   readNamedMetadataList: values => Array.isArray(values) ? values.map(value => typeof value === 'string' ? value : value?.name).filter(Boolean) : [],
   imageLoader: { getStoreItemImageUrls: item => item?.image ? [item.image] : [] },
   getPurchasePrice: () => ({ isFree: false, finalFormatted: '₩1,000', originalFormatted: '', finalPriceCents: 1000, originalPriceCents: 1000, discountPercent: 0 }),
