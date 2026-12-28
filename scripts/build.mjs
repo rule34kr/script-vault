@@ -71,7 +71,10 @@ export function createBundle() {
   return output;
 }
 
-const destination = resolve(root, 'scripts/steam-bokdol-enhancer.user.js');
-mkdirSync(dirname(destination), { recursive: true });
-writeFileSync(destination, createBundle(), 'utf8');
-process.stdout.write(`Built ${destination} with the ESM entry manifest and ${parts.length} runtime fragments.\\n`);
+const invokedPath = process.argv[1] ? resolve(process.argv[1]) : null;
+if (invokedPath === fileURLToPath(import.meta.url)) {
+  const destination = resolve(root, 'scripts/steam-bokdol-enhancer.user.js');
+  mkdirSync(dirname(destination), { recursive: true });
+  writeFileSync(destination, createBundle(), 'utf8');
+  process.stdout.write(`Built ${destination} with the ESM entry manifest and ${parts.length} runtime fragments.\\n`);
+}
