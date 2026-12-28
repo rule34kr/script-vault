@@ -1950,17 +1950,41 @@
         return metadata && Array.isArray(metadata.franchises) ? String(metadata.franchises[0] || '') : '';
     }
 
+    // 검색 결과 문자열은 메타데이터 참조와 사용자 지정 이름이 바뀔 때만 다시 계산합니다.
+    const crackedGameSearchTextCache = new Map();
+
     function getCrackedGameSearchText(appId, metadata) {
+        const key = String(appId);
+        const customName = String(customGameNames[key] || '');
+        const cached = crackedGameSearchTextCache.get(key);
+        if (cached && cached.metadata === metadata && cached.customName === customName &&
+            cached.developers === metadata.developers && cached.publishers === metadata.publishers &&
+            cached.franchises === metadata.franchises && cached.genres === metadata.genres &&
+            cached.tags === metadata.tags) {
+            return cached.text;
+        }
+
         const fields = [
-            appId,
-            getCrackedGameName(appId, metadata),
+            key,
+            getCrackedGameName(key, metadata),
             ...(metadata.developers || []),
             ...(metadata.publishers || []),
             ...(metadata.franchises || []),
             ...(metadata.genres || []),
             ...(metadata.tags || []).flatMap(tag => [tag.name, tag.englishName])
         ];
-        return fields.filter(Boolean).join(' ').toLocaleLowerCase();
+        const text = fields.filter(Boolean).join(' ').toLocaleLowerCase();
+        crackedGameSearchTextCache.set(key, {
+            metadata,
+            customName,
+            developers: metadata.developers,
+            publishers: metadata.publishers,
+            franchises: metadata.franchises,
+            genres: metadata.genres,
+            tags: metadata.tags,
+            text
+        });
+        return text;
     }
 
     function matchesCrackedGameFilters(appId) {
@@ -2743,10 +2767,10 @@
         else hideCrackedGamesPage();
     }
 
-    function applyHighlights() {
+    function applyHighlights(candidateRows = null) {
         ensureTopNavMenu();
         const isAppPage = document.body.classList.contains('app_details_page');
-        const gameRows = document.querySelectorAll(`a[data-ds-appid], div[data-ds-appid], .search_result_row, .tab_item`);
+        const gameRows = candidateRows || document.querySelectorAll(`a[data-ds-appid], div[data-ds-appid], .search_result_row, .tab_item`);
 
         gameRows.forEach(row => {
             const appId = row.getAttribute('data-ds-appid') || row.getAttribute('data-app-id');
@@ -3423,12 +3447,41 @@
         });
     }
 
+    const pendingHighlightRows = new Set();
     let highlightApplyTimer = null;
-    function scheduleApplyHighlights() {
+
+    function collectAffectedGameRows(records) {
+        const rows = new Set();
+        const selector = 'a[data-ds-appid], div[data-ds-appid], .search_result_row, .tab_item';
+        const addNode = node => {
+            if (!node || node.nodeType !== Node.ELEMENT_NODE) return;
+            const ownRow = node.matches(selector) ? node : node.closest(selector);
+            if (ownRow) rows.add(ownRow);
+            node.querySelectorAll(selector).forEach(row => rows.add(row));
+        };
+
+        records.forEach(record => {
+            const target = record.target.nodeType === Node.ELEMENT_NODE
+                ? record.target
+                : record.target.parentElement;
+            addNode(target);
+            record.addedNodes.forEach(addNode);
+        });
+        return rows;
+    }
+
+    function scheduleApplyHighlights(candidateRows = null) {
+        if (candidateRows === null) {
+            pendingHighlightRows.clear();
+        } else {
+            candidateRows.forEach(row => pendingHighlightRows.add(row));
+        }
         if (highlightApplyTimer !== null) window.clearTimeout(highlightApplyTimer);
         highlightApplyTimer = window.setTimeout(() => {
             highlightApplyTimer = null;
-            applyHighlights();
+            const rows = [...pendingHighlightRows].filter(row => row.isConnected);
+            pendingHighlightRows.clear();
+            applyHighlights(rows);
         }, HIGHLIGHT_APPLY_DEBOUNCE_MS);
     }
 
@@ -3443,7 +3496,8 @@
     window.addEventListener('resize', updateCrackedGamesPageOffset);
 
     const observer = new MutationObserver(records => {
-        if (shouldApplyHighlightsForMutations(records)) scheduleApplyHighlights();
+        if (!shouldApplyHighlightsForMutations(records)) return;
+        scheduleApplyHighlights(collectAffectedGameRows(records));
     });
     observer.observe(document.body, { childList: true, subtree: true });
 
