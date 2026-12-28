@@ -11,7 +11,7 @@ const distribution = readFileSync(resolve(root, 'scripts/steam-bokdol-enhancer.u
 assert.equal(source, distribution, 'Built userscript must match the complete ESM source graph.');
 assert.ok(source.includes('function installStyles(GM_addStyle)'), 'Styles must be isolated in their own ESM module.');
 assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
-assert.match(source, /^\/\/ @version\s+5.35\s*$/m, 'Expected release version 5.35.');
+assert.match(source, /^\/\/ @version\s+5.36\s*$/m, 'Expected release version 5.36.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
 assert.ok(source.includes('startRuntime();'), 'The bundled ESM runtime must be started.');
 assert.equal((source.match(/GM_xmlhttpRequest\(\{/g) || []).length, 1, 'Steam API transport should be centralized.');
@@ -28,6 +28,7 @@ assert.ok(source.includes('scheduleApplyHighlights(collectAffectedGameRows(recor
 assert.ok(source.includes('const ImageLoader = Object.freeze({'), 'Image-loader API must remain available.');
 assert.ok(source.includes('const GameLibrary = Object.freeze({'), 'Game-library API must remain available.');
 assert.ok(source.includes('const BackupManager = Object.freeze({'), 'Backup API must remain available.');
+assert.ok(source.includes('createPayload: data => buildBackupData(data, gameAddedAt)'), 'Backup payloads must include separately stored game-added timestamps.');
 assert.ok(source.includes("const fullScanRequired = !rows.length && document.body.classList.contains('app_details_page')"), 'App detail pages must retain the purchase-button recovery scan.');
 
 const entry = readFileSync(resolve(root, 'src/main.js'), 'utf8');

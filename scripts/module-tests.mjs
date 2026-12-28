@@ -179,6 +179,13 @@ assert.deepEqual(backupPayload, {
   __crackedGameAddedAt: { '3': 123 },
   __crackedGameCustomNames: { '3': 'Custom title' }
 });
+const backupPayloadFromSeparateTimestampStore = backupTools.buildBackupData({ '3': true, '20': true }, { '3': 1700000000123, '20': 1700000000456, '99': 9 });
+assert.deepEqual(backupPayloadFromSeparateTimestampStore.__crackedGameAddedAt, {
+  '3': 1700000000123, '20': 1700000000456
+}, 'Backup creation must include timestamps held in separate local storage.');
+assert.deepEqual(JSON.parse(backupTools.serializeGameData(backupPayloadFromSeparateTimestampStore)).addedAt, {
+  '3': 1700000000123, '20': 1700000000456
+}, 'Serialized backups must retain separately stored timestamps.');
 assert.deepEqual(backupTools.parseBackupData(backupPayload), {
   games: { '3': true, '20': true },
   addedAt: { '3': 123 },
