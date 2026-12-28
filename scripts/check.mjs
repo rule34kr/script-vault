@@ -11,7 +11,7 @@ const distribution = readFileSync(resolve(root, 'scripts/steam-bokdol-enhancer.u
 assert.equal(source, distribution, 'Built userscript must match the complete ESM source graph.');
 assert.ok(source.includes('function installStyles(GM_addStyle)'), 'Styles must be isolated in their own ESM module.');
 assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
-assert.match(source, /^\/\/ @version\s+5.42\s*$/m, 'Expected release version 5.42.');
+assert.match(source, /^\/\/ @version\s+5.43\s*$/m, 'Expected release version 5.42.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
 assert.ok(source.includes('startRuntime();'), 'The bundled ESM runtime must be started.');
 assert.equal((source.match(/GM_xmlhttpRequest\(\{/g) || []).length, 2, 'Steam API transport and wishlist actions should use the shared request permission.');
@@ -53,3 +53,8 @@ const runtime = readFileSync(resolve(root, 'src/modules/runtime.js'), 'utf8');
 assert.match(runtime, /^export function startRuntime\(\)/m, 'All stateful runtime behavior must be owned by an ESM export.');
 assert.ok(!runtime.includes('})();'), 'The runtime ESM module must not contain the legacy IIFE wrapper.');
 process.stdout.write('Checks passed: complete ESM bundle, runtime bootstrap, storage migration, API transport, and backup compatibility.\n');
+
+assert.ok(source.includes("toggleButton.addEventListener('click'"), 'Wishlist buttons must own a direct click handler.');
+assert.ok(!source.includes("event.target instanceof Element"), 'Wishlist clicks must not depend on cross-realm Element instanceof checks.');
+assert.ok(source.includes('transform: scale(1.08)'), 'Wishlist hover previews must pop out above the cover.');
+assert.ok(source.includes('margin-top: 2px; padding-top: 2px;'), 'Wishlist footer spacing must stay compact.');
