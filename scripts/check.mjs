@@ -33,5 +33,10 @@ assert.ok(source.includes('customNames: snapshot.customNames'), 'Serialized back
 assert.ok(source.includes('const crackedGameSearchTextCache = new Map()'), 'Normalized game search text must be cached.');
 assert.ok(source.includes('function collectAffectedGameRows(records)'), 'Mutation observer must collect affected game rows.');
 assert.ok(source.includes('scheduleApplyHighlights(collectAffectedGameRows(records))'), 'Mutation observer must schedule targeted row updates.');
+assert.ok(source.includes('function getStoreItemImageUrls('), 'Steam image URL resolution must be present in the image-loader component.');
+assert.ok(source.includes('function pumpCrackedImageLoadQueue('), 'Image loading must use the bounded queue.');
+assert.ok(source.includes('function getCrackedGameSearchText('), 'Game-library search must remain available.');
+assert.ok(source.includes('function applyCrackedGameViewState('), 'Game-library filtering and sorting must remain available.');
+assert.ok(source.includes('function buildGameCard('), 'Game-library card rendering must remain available.');
 
 process.stdout.write('Static checks passed: source bundle, metadata, storage migration, API transport, and backup compatibility.\n');
