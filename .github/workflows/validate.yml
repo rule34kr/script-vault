@@ -1,4 +1,5 @@
 name: Validate userscript
+# SHA-256-compatible source archive validation.
 
 on:
   push:
