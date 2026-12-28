@@ -1916,86 +1916,20 @@ export function startRuntime() {
 
     // --- CAT_fileStorage 기반 클라우드 백업 및 복원 ---
 
-    // 백업 비교 시 객체 키 순서와 false 값 차이를 제거하고 App ID 목록만 비교합니다.
-    function normalizeGameData(data) {
-        if (!data || typeof data !== 'object' || Array.isArray(data)) {
-            throw new Error('백업 데이터 형식이 올바르지 않습니다.');
-        }
-        const appIds = Object.keys(data)
-            .filter(appId => /^\d+$/.test(appId) && !!data[appId])
-            .sort((a, b) => Number(a) - Number(b));
-        const normalized = {};
-        appIds.forEach(appId => { normalized[appId] = true; });
-        return normalized;
-    }
-
-    function normalizeAddedAtData(data, games = normalizeGameData(data)) {
-        const rawAddedAt = data && data[BACKUP_ADDED_AT_PROPERTY] &&
-            typeof data[BACKUP_ADDED_AT_PROPERTY] === 'object' && !Array.isArray(data[BACKUP_ADDED_AT_PROPERTY])
-            ? data[BACKUP_ADDED_AT_PROPERTY] : {};
-        const normalized = {};
-        Object.keys(games).forEach(appId => {
-            const timestamp = Number(rawAddedAt[appId]);
-            if (Number.isFinite(timestamp) && timestamp > 0) normalized[appId] = Math.floor(timestamp);
-        });
-        return normalized;
-    }
-
-    function normalizeCustomGameNames(data, games = normalizeGameData(data)) {
-        const rawNames = data && data[BACKUP_CUSTOM_NAMES_PROPERTY] &&
-            typeof data[BACKUP_CUSTOM_NAMES_PROPERTY] === 'object' && !Array.isArray(data[BACKUP_CUSTOM_NAMES_PROPERTY])
-            ? data[BACKUP_CUSTOM_NAMES_PROPERTY] : {};
-        const normalized = {};
-        Object.keys(games).forEach(appId => {
-            const name = rawNames[appId];
-            if (typeof name === 'string' && name.trim()) normalized[appId] = name.trim();
-        });
-        return normalized;
-    }
-
-    function buildBackupData(dataToBackup = getBackupGameData(), timestampSource = gameAddedAt) {
-        const games = normalizeGameData(dataToBackup);
-        const embeddedTimestamps = dataToBackup && dataToBackup[BACKUP_ADDED_AT_PROPERTY];
-        const source = embeddedTimestamps && typeof embeddedTimestamps === 'object' && !Array.isArray(embeddedTimestamps)
-            ? { [BACKUP_ADDED_AT_PROPERTY]: embeddedTimestamps }
-            : { [BACKUP_ADDED_AT_PROPERTY]: timestampSource || {} };
-        const payload = { ...games };
-        payload[BACKUP_ADDED_AT_PROPERTY] = normalizeAddedAtData(source, games);
-        payload[BACKUP_CUSTOM_NAMES_PROPERTY] = normalizeCustomGameNames(dataToBackup, games);
-        return payload;
-    }
-
-    // 백업 데이터의 게임 목록, 추가 시각, 사용자 지정 타이틀명을 정규화합니다.
-    // 구버전 백업에 사용자 지정 타이틀명 필드가 없어도 정상적으로 복원됩니다.
-    function normalizeBackupSnapshot(data) {
-        const games = normalizeGameData(data);
-        const addedAt = normalizeAddedAtData(data, games);
-        const customNames = normalizeCustomGameNames(data, games);
-        return { games, addedAt, customNames };
-    }
-
-    function serializeGameData(data) {
-        const snapshot = normalizeBackupSnapshot(data);
-        return JSON.stringify({
-            games: snapshot.games,
-            addedAt: snapshot.addedAt,
-            customNames: snapshot.customNames
-        });
-    }
-
-    function parseBackupData(data) {
-        return normalizeBackupSnapshot(data);
-    }
-
-    function fillMissingAddedAtTimestamps(games, addedAt) {
-        const missingTimestampIds = Object.keys(games)
-            .filter(appId => !(Number(addedAt[appId]) > 0));
-        if (!missingTimestampIds.length) return;
-        const commonImportTimestamp = Date.now();
-        missingTimestampIds.forEach(appId => {
-            addedAt[appId] = commonImportTimestamp;
-        });
-    }
+    const backupDataTools = createBackupDataTools({
+        addedAtProperty: BACKUP_ADDED_AT_PROPERTY,
+        customNamesProperty: BACKUP_CUSTOM_NAMES_PROPERTY
+    });
+    const {
+        normalizeGameData,
+        normalizeAddedAtData,
+        normalizeCustomGameNames,
+        buildBackupData,
+        normalizeBackupSnapshot,
+        serializeGameData,
+        parseBackupData,
+        fillMissingAddedAtTimestamps
+    } = backupDataTools;
 
     function applyImportedBackupData(importedData, mergeWithCurrent) {
         const imported = parseBackupData(importedData);
