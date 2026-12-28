@@ -2,7 +2,7 @@
 // @name         Steam Bokdol Enhancer
 // @name:ko      스팀 복돌 인핸서
 // @namespace    https://github.com/rule34kr/script-vault
-// @version      5.35
+// @version      5.36
 // @updateURL    https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @downloadURL  https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @description     Enhances the Steam Store with interactive game highlighting and a dedicated library for managing marked games. Browse your collection with search, sorting, filters, tag selection, and franchise grouping. Retrieve game details, prices, images, release dates, platforms, developers, and review scores through the Steam Web API. Includes local and cloud backup, restore, and automatic backup support.
@@ -1974,7 +1974,8 @@ function startRuntime() {
     // 내부 정규화 함수는 기존 구현을 유지해 구버전 JSON 호환성을 보존합니다.
     const BackupManager = Object.freeze({
         createSnapshot: getBackupGameData,
-        createPayload: buildBackupData,
+        // Include dates from their separate userscript storage record in every backup.
+        createPayload: data => buildBackupData(data, gameAddedAt),
         normalize: normalizeBackupSnapshot,
         serialize: serializeGameData,
         parse: parseBackupData,
