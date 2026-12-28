@@ -2,7 +2,7 @@
 // @name         Steam Bokdol Enhancer
 // @name:ko      스팀 복돌 인핸서
 // @namespace    https://github.com/rule34kr/script-vault
-// @version      5.33
+// @version      5.34
 // @updateURL    https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @downloadURL  https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @description     Enhances the Steam Store with interactive game highlighting and a dedicated library for managing marked games. Browse your collection with search, sorting, filters, tag selection, and franchise grouping. Retrieve game details, prices, images, release dates, platforms, developers, and review scores through the Steam Web API. Includes local and cloud backup, restore, and automatic backup support.
@@ -2122,86 +2122,20 @@ function startRuntime() {
 
     // --- CAT_fileStorage 기반 클라우드 백업 및 복원 ---
 
-    // 백업 비교 시 객체 키 순서와 false 값 차이를 제거하고 App ID 목록만 비교합니다.
-    function normalizeGameData(data) {
-        if (!data || typeof data !== 'object' || Array.isArray(data)) {
-            throw new Error('백업 데이터 형식이 올바르지 않습니다.');
-        }
-        const appIds = Object.keys(data)
-            .filter(appId => /^\d+$/.test(appId) && !!data[appId])
-            .sort((a, b) => Number(a) - Number(b));
-        const normalized = {};
-        appIds.forEach(appId => { normalized[appId] = true; });
-        return normalized;
-    }
-
-    function normalizeAddedAtData(data, games = normalizeGameData(data)) {
-        const rawAddedAt = data && data[BACKUP_ADDED_AT_PROPERTY] &&
-            typeof data[BACKUP_ADDED_AT_PROPERTY] === 'object' && !Array.isArray(data[BACKUP_ADDED_AT_PROPERTY])
-            ? data[BACKUP_ADDED_AT_PROPERTY] : {};
-        const normalized = {};
-        Object.keys(games).forEach(appId => {
-            const timestamp = Number(rawAddedAt[appId]);
-            if (Number.isFinite(timestamp) && timestamp > 0) normalized[appId] = Math.floor(timestamp);
-        });
-        return normalized;
-    }
-
-    function normalizeCustomGameNames(data, games = normalizeGameData(data)) {
-        const rawNames = data && data[BACKUP_CUSTOM_NAMES_PROPERTY] &&
-            typeof data[BACKUP_CUSTOM_NAMES_PROPERTY] === 'object' && !Array.isArray(data[BACKUP_CUSTOM_NAMES_PROPERTY])
-            ? data[BACKUP_CUSTOM_NAMES_PROPERTY] : {};
-        const normalized = {};
-        Object.keys(games).forEach(appId => {
-            const name = rawNames[appId];
-            if (typeof name === 'string' && name.trim()) normalized[appId] = name.trim();
-        });
-        return normalized;
-    }
-
-    function buildBackupData(dataToBackup = getBackupGameData(), timestampSource = gameAddedAt) {
-        const games = normalizeGameData(dataToBackup);
-        const embeddedTimestamps = dataToBackup && dataToBackup[BACKUP_ADDED_AT_PROPERTY];
-        const source = embeddedTimestamps && typeof embeddedTimestamps === 'object' && !Array.isArray(embeddedTimestamps)
-            ? { [BACKUP_ADDED_AT_PROPERTY]: embeddedTimestamps }
-            : { [BACKUP_ADDED_AT_PROPERTY]: timestampSource || {} };
-        const payload = { ...games };
-        payload[BACKUP_ADDED_AT_PROPERTY] = normalizeAddedAtData(source, games);
-        payload[BACKUP_CUSTOM_NAMES_PROPERTY] = normalizeCustomGameNames(dataToBackup, games);
-        return payload;
-    }
-
-    // 백업 데이터의 게임 목록, 추가 시각, 사용자 지정 타이틀명을 정규화합니다.
-    // 구버전 백업에 사용자 지정 타이틀명 필드가 없어도 정상적으로 복원됩니다.
-    function normalizeBackupSnapshot(data) {
-        const games = normalizeGameData(data);
-        const addedAt = normalizeAddedAtData(data, games);
-        const customNames = normalizeCustomGameNames(data, games);
-        return { games, addedAt, customNames };
-    }
-
-    function serializeGameData(data) {
-        const snapshot = normalizeBackupSnapshot(data);
-        return JSON.stringify({
-            games: snapshot.games,
-            addedAt: snapshot.addedAt,
-            customNames: snapshot.customNames
-        });
-    }
-
-    function parseBackupData(data) {
-        return normalizeBackupSnapshot(data);
-    }
-
-    function fillMissingAddedAtTimestamps(games, addedAt) {
-        const missingTimestampIds = Object.keys(games)
-            .filter(appId => !(Number(addedAt[appId]) > 0));
-        if (!missingTimestampIds.length) return;
-        const commonImportTimestamp = Date.now();
-        missingTimestampIds.forEach(appId => {
-            addedAt[appId] = commonImportTimestamp;
-        });
-    }
+    const backupDataTools = createBackupDataTools({
+        addedAtProperty: BACKUP_ADDED_AT_PROPERTY,
+        customNamesProperty: BACKUP_CUSTOM_NAMES_PROPERTY
+    });
+    const {
+        normalizeGameData,
+        normalizeAddedAtData,
+        normalizeCustomGameNames,
+        buildBackupData,
+        normalizeBackupSnapshot,
+        serializeGameData,
+        parseBackupData,
+        fillMissingAddedAtTimestamps
+    } = backupDataTools;
 
     function applyImportedBackupData(importedData, mergeWithCurrent) {
         const imported = parseBackupData(importedData);
@@ -3575,6 +3509,94 @@ function installStyles(GM_addStyle) {
         }
 
     `);
+}
+
+// Bundled from src/modules/backup-data.js
+// Pure backup payload normalization and serialization helpers.
+// Storage/property names and the clock are injected to keep this module environment-independent.
+function createBackupDataTools({
+    addedAtProperty = '__crackedGameAddedAt',
+    customNamesProperty = '__crackedGameCustomNames',
+    now = () => Date.now()
+} = {}) {
+    function normalizeGameData(data) {
+        if (!data || typeof data !== 'object' || Array.isArray(data)) {
+            throw new Error('백업 데이터 형식이 올바르지 않습니다.');
+        }
+        const appIds = Object.keys(data)
+            .filter(appId => /^\d+$/.test(appId) && !!data[appId])
+            .sort((a, b) => Number(a) - Number(b));
+        const normalized = {};
+        appIds.forEach(appId => { normalized[appId] = true; });
+        return normalized;
+    }
+
+    function normalizeAddedAtData(data, games = normalizeGameData(data)) {
+        const raw = data && data[addedAtProperty] && typeof data[addedAtProperty] === 'object' && !Array.isArray(data[addedAtProperty])
+            ? data[addedAtProperty] : {};
+        const normalized = {};
+        Object.keys(games).forEach(appId => {
+            const timestamp = Number(raw[appId]);
+            if (Number.isFinite(timestamp) && timestamp > 0) normalized[appId] = Math.floor(timestamp);
+        });
+        return normalized;
+    }
+
+    function normalizeCustomGameNames(data, games = normalizeGameData(data)) {
+        const raw = data && data[customNamesProperty] && typeof data[customNamesProperty] === 'object' && !Array.isArray(data[customNamesProperty])
+            ? data[customNamesProperty] : {};
+        const normalized = {};
+        Object.keys(games).forEach(appId => {
+            const name = raw[appId];
+            if (typeof name === 'string' && name.trim()) normalized[appId] = name.trim();
+        });
+        return normalized;
+    }
+
+    function buildBackupData(dataToBackup, timestampSource = {}) {
+        const games = normalizeGameData(dataToBackup);
+        const embedded = dataToBackup && dataToBackup[addedAtProperty];
+        const source = embedded && typeof embedded === 'object' && !Array.isArray(embedded)
+            ? { [addedAtProperty]: embedded }
+            : { [addedAtProperty]: timestampSource || {} };
+        return {
+            ...games,
+            [addedAtProperty]: normalizeAddedAtData(source, games),
+            [customNamesProperty]: normalizeCustomGameNames(dataToBackup, games)
+        };
+    }
+
+    function normalizeBackupSnapshot(data) {
+        const games = normalizeGameData(data);
+        return {
+            games,
+            addedAt: normalizeAddedAtData(data, games),
+            customNames: normalizeCustomGameNames(data, games)
+        };
+    }
+
+    function serializeGameData(data) {
+        const snapshot = normalizeBackupSnapshot(data);
+        return JSON.stringify({ games: snapshot.games, addedAt: snapshot.addedAt, customNames: snapshot.customNames });
+    }
+
+    function fillMissingAddedAtTimestamps(games, addedAt) {
+        const missing = Object.keys(games).filter(appId => !(Number(addedAt[appId]) > 0));
+        if (!missing.length) return;
+        const timestamp = now();
+        missing.forEach(appId => { addedAt[appId] = timestamp; });
+    }
+
+    return Object.freeze({
+        normalizeGameData,
+        normalizeAddedAtData,
+        normalizeCustomGameNames,
+        buildBackupData,
+        normalizeBackupSnapshot,
+        serializeGameData,
+        parseBackupData: normalizeBackupSnapshot,
+        fillMissingAddedAtTimestamps
+    });
 }
 
 startRuntime();
