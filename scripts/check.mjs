@@ -2,27 +2,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createBundle } from './build.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const parts = [
-  'src/parts/00-userscript-and-styles.js',
-  'src/parts/01-state-and-storage.js',
-  'src/parts/02-shared-helpers-and-steam-api.js',
-  'src/parts/03-metadata.js',
-  'src/parts/04-image-loader.js',
-  'src/parts/05-game-library.js',
-  'src/parts/06-game-library-ui.js',
-  'src/parts/07-backup-manager.js',
-  'src/parts/08-settings-ui.js',
-  'src/parts/09-observer-and-runtime-bootstrap.js'
-];
-
-const source = parts.map(path => readFileSync(resolve(root, path), 'utf8')).join('');
+const source = createBundle();
 const distribution = readFileSync(resolve(root, 'scripts/steam-bokdol-enhancer.user.js'), 'utf8');
 
-assert.equal(source, distribution, 'Built userscript must match the ordered source fragments exactly.');
+assert.equal(source, distribution, 'Built userscript must match the ESM modules and ordered runtime fragments.');
 assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
-assert.match(source, /^\/\/ @version\s+5\.30\s*$/m, 'Expected release version 5.30.');
+assert.match(source, /^\/\/ @version\s+5\.31\s*$/m, 'Expected release version 5.31.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
 assert.ok(source.includes("CUSTOM_GAME_NAMES_STORAGE_KEY = 'crackedGameCustomNames'"), 'Custom game names must use independent storage.');
 assert.ok(source.includes("if (!/^\\d+$/.test(String(appId))"), 'Legacy custom-name migration must validate numeric App IDs.');
@@ -42,6 +30,11 @@ assert.ok(source.includes('const ImageLoader = Object.freeze({'), 'Image-loader 
 assert.ok(source.includes('const GameLibrary = Object.freeze({'), 'Game-library component API must be exposed.');
 assert.ok(source.includes('crackedGameNameCollator'), 'Game-name sorting should reuse a collator.');
 assert.ok(source.includes('const selectedTagIds = new Set(crackedViewState.selectedTags.map(String))'), 'Selected tag IDs should be normalized once per filter pass.');
-assert.ok(source.includes('const fullScanRequired = !rows.length && document.body.classList.contains(\'app_details_page\')'), 'App detail pages must retain the purchase-button recovery scan.');
+assert.ok(source.includes("const fullScanRequired = !rows.length && document.body.classList.contains('app_details_page')"), 'App detail pages must retain the purchase-button recovery scan.');
 
-process.stdout.write('Static checks passed: source bundle, metadata, storage migration, API transport, and backup compatibility.\n');
+const entry = readFileSync(resolve(root, 'src/main.js'), 'utf8');
+assert.match(entry, /import\s+\{[^}]*requestSteamJson[^}]*\}\s+from\s+['"]\.\/modules\/steam-transport\.js['"]/);
+assert.match(entry, /import\s+\{[^}]*isValidGameName[^}]*\}\s+from\s+['"]\.\/modules\/game-name-utils\.js['"]/);
+assert.ok(!readFileSync(resolve(root, 'src/parts/02-shared-helpers-and-steam-api.js'), 'utf8').includes('function requestSteamJson('), 'Steam transport must live in its ESM module.');
+
+process.stdout.write('Checks passed: ESM module linking, userscript bundle, storage migration, API transport, and backup compatibility.\\n');
