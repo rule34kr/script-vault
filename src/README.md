@@ -12,6 +12,7 @@ The installable artifact is `scripts/steam-bokdol-enhancer.user.js`. The source 
 - `src/modules/styles.js` — isolated Steam page stylesheet injection.
 - `src/modules/backup-data.js` — pure backup normalization, legacy compatibility, and serialization helpers.
 - `src/modules/metadata-record.js` — pure StoreBrowse record construction, tag localization, and metadata normalization.
+- `src/modules/game-library-query.js` — injected game-library search, filter, and sort logic with a private search-text cache.
 - `src/modules/highlight-mutation-observer.js` — injected DOM mutation filtering, row collection, debounce scheduling, and observer lifecycle.
 - `src/modules/runtime.js` — stateful Steam-page runtime, including storage migration, metadata cache, image loader, game library and UI, backup manager, settings UI, observers, and startup.
 
