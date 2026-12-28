@@ -37,4 +37,7 @@ assert.match(entry, /import\s+\{[^}]*requestSteamJson[^}]*\}\s+from\s+['"]\.\/mo
 assert.match(entry, /import\s+\{[^}]*isValidGameName[^}]*\}\s+from\s+['"]\.\/modules\/game-name-utils\.js['"]/);
 assert.ok(!readFileSync(resolve(root, 'src/parts/02-shared-helpers-and-steam-api.js'), 'utf8').includes('function requestSteamJson('), 'Steam transport must live in its ESM module.');
 
+assert.match(entry, /import\\s+\\{[^}]*getPurchasePrice[^}]*\\}\\s+from\\s+['"]\\.\\/modules\\/metadata-utils\\.js['"]/);
+assert.ok(!readFileSync(resolve(root, 'src/parts/03-metadata.js'), 'utf8').includes('function getPurchasePrice('), 'Pure metadata parsers must live in the ESM module.');
+
 process.stdout.write('Checks passed: ESM module linking, userscript bundle, storage migration, API transport, and backup compatibility.\\n');
