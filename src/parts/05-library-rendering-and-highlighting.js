@@ -229,10 +229,10 @@
         else hideCrackedGamesPage();
     }
 
-    function applyHighlights() {
+    function applyHighlights(candidateRows = null) {
         ensureTopNavMenu();
         const isAppPage = document.body.classList.contains('app_details_page');
-        const gameRows = document.querySelectorAll(`a[data-ds-appid], div[data-ds-appid], .search_result_row, .tab_item`);
+        const gameRows = candidateRows || document.querySelectorAll(`a[data-ds-appid], div[data-ds-appid], .search_result_row, .tab_item`);
 
         gameRows.forEach(row => {
             const appId = row.getAttribute('data-ds-appid') || row.getAttribute('data-app-id');
