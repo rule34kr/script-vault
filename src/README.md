@@ -15,7 +15,7 @@ The installable artifact remains `scripts/steam-bokdol-enhancer.user.js`. The ed
 9. `08-settings-ui.js` — settings and backup dialog UI.
 10. `09-observer-and-runtime-bootstrap.js` — MutationObserver filtering, targeted row collection, event wiring, and startup.
 
-These files are ordered source fragments, not independently evaluated ES modules. They intentionally share the original userscript IIFE scope to preserve closure-based state and avoid changing runtime ownership during the structural split. The image loader and game-library responsibilities now have dedicated source files. Do not reorder them. The build script concatenates the fragments without rewriting source content.
+These files are ordered source fragments, not independently evaluated ES modules. They intentionally share the original userscript IIFE scope to preserve closure-based state and avoid changing runtime ownership during the structural split. The image loader and game-library responsibilities now have dedicated source files and explicit frozen API facades (`ImageLoader` and `GameLibrary`). Cross-component callers use these facades rather than depending on implementation function names. Do not reorder them. The build script concatenates the fragments without rewriting source content.
 
 ## Build and checks
 
