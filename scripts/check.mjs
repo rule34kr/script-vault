@@ -40,7 +40,7 @@ assert.ok(source.includes('include_trailers: true'), 'Steam StoreBrowse metadata
 assert.ok(source.includes("(apiKey ? 'key=' + encodeURIComponent(apiKey) + '&' : '')"), 'Steam StoreBrowse metadata must work without a Web API key.');
 assert.ok(source.includes('microtrailer_url: microtrailerUrl'), 'Wishlist preview URL must be read from StoreBrowse microtrailer metadata.');
 assert.ok(source.includes("action: action === 'remove' ? 'remove' : 'add'"), 'Wishlist mutations must send the required action parameter.');
-assert.ok(source.includes('toggleButton.dataset.wishlistToggle = id'), 'Wishlist buttons must expose their app ID for direct actions.');
+assert.ok(source.includes('toggleButton.dataset.wishlistToggle = id'), 'Wishlist buttons must expose their app ID for delegated actions.');
 assert.ok(source.includes("replace(/\\/store_trailers\\/steam\\/apps\\//i, '/store_trailers/')"), 'Steam microtrailer URLs must normalize the /steam/apps/ path prefix.');
 assert.ok(source.includes("include_trailers: true"), 'StoreBrowse requests must include trailer metadata.');
 assert.ok(source.includes('metadata.final_formatted'), 'Wishlist prices must come from Korean Steam API metadata.');
@@ -54,7 +54,8 @@ assert.match(runtime, /^export function startRuntime\(\)/m, 'All stateful runtim
 assert.ok(!runtime.includes('})();'), 'The runtime ESM module must not contain the legacy IIFE wrapper.');
 process.stdout.write('Checks passed: complete ESM bundle, runtime bootstrap, storage migration, API transport, and backup compatibility.\n');
 
-assert.ok(source.includes("toggleButton.addEventListener('click'"), 'Wishlist buttons must own a direct click handler.');
+assert.ok(source.includes("document.addEventListener('click'"), 'Wishlist button clicks must be handled in the document capture phase.');
 assert.ok(!source.includes("event.target instanceof Element"), 'Wishlist clicks must not depend on cross-realm Element instanceof checks.');
 assert.ok(source.includes('transform: scale(1.08)'), 'Wishlist hover previews must pop out above the cover.');
-assert.ok(source.includes('margin-top: 2px; padding-top: 2px;'), 'Wishlist footer spacing must stay compact.');
+assert.ok(source.includes('margin-top: auto; padding-top: 3px;'), 'Wishlist footers must align to the bottom of cards.');
+assert.ok(!source.includes('sbe-wishlist-count'), 'Wishlist heading and item count must be omitted.');
