@@ -62,7 +62,10 @@
             highlightApplyTimer = null;
             const rows = [...pendingHighlightRows].filter(row => row.isConnected);
             pendingHighlightRows.clear();
-            applyHighlights(rows);
+            // App detail pages also contain a purchase-action insertion point that is not a game row.
+            // Keep its recovery path intact without forcing full scans on search/list pages.
+            const fullScanRequired = !rows.length && document.body.classList.contains('app_details_page');
+            applyHighlights(fullScanRequired ? null : rows);
         }, HIGHLIGHT_APPLY_DEBOUNCE_MS);
     }
 
