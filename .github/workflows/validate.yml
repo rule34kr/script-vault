@@ -30,6 +30,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Verify focused source components
+        working-directory: ${{ runner.temp }}/source
+        run: |
+          test "$(find src/parts -maxdepth 1 -name '*.js' | wc -l)" -eq 10
+          test -f src/parts/04-image-loader.js
+          test -f src/parts/05-game-library.js
+          test -f src/parts/06-game-library-ui.js
       - name: Build userscript
         working-directory: ${{ runner.temp }}/source
         run: |
