@@ -251,6 +251,12 @@ export function startRuntime() {
     let wishlistGridObserver = null;
     let wishlistGridRenderTimer = null;
     let wishlistGridBusy = false;
+    const wishlistSessionAppIds = new Set();
+    const wishlistRowsByAppId = new Map();
+    const wishlistAddedDates = new Map();
+    const wishlistRemovedAppIds = new Set();
+    const wishlistBusyAppIds = new Set();
+    const wishlistMovieCache = new Map();
 
     function isWishlistPage() {
         return window.location.pathname.startsWith('/wishlist/');
@@ -271,53 +277,115 @@ export function startRuntime() {
     }
 
     function getWishlistNativeInfo(row) {
-        const appLinks = Array.from(row?.querySelectorAll('a[href*="/app/"]') || []);
-        const titleLink = appLinks.find(link => link.textContent.trim());
-        const imageLink = appLinks.find(link => link.querySelector('img'));
-        const image = imageLink?.querySelector('img');
-        const reviewNode = row?.querySelector('[title*="개 중"][title*="%"]');
-        const reviewTitle = reviewNode?.getAttribute('title') || '';
-        const percentMatch = reviewTitle.match(/중\s*(\d+)%/);
-        const countMatch = reviewTitle.match(/([\d,]+)\s*개\s*중/);
-        const releaseLabel = Array.from(row?.querySelectorAll('*') || [])
-            .find(element => element.children.length === 0 && element.textContent.trim() === '출시일:');
-        const release = releaseLabel?.parentElement?.textContent.replace('출시일:', '').trim() || '';
-        const tagsLabel = Array.from(row?.querySelectorAll('*') || [])
-            .find(element => element.children.length === 0 && element.textContent.trim() === '사용자 태그:');
-        const tags = tagsLabel?.parentElement
-            ? Array.from(tagsLabel.parentElement.querySelectorAll('button')).map(button => button.textContent.trim()).filter(Boolean)
-            : [];
-        const priceNode = row?.querySelector('[aria-label*="할인"][aria-label*="할인가"]');
         const addedDateLabel = Array.from(row?.querySelectorAll('*') || [])
             .find(element => element.children.length === 0 && element.textContent.trim().startsWith('찜한 날짜:'));
-        const addedDate = addedDateLabel?.textContent.replace('찜한 날짜:', '').trim() || '';
-        const removeButton = Array.from(row?.querySelectorAll('button') || [])
-            .find(button => button.textContent.trim() === '삭제');
         return {
-            name: titleLink?.textContent.trim() || '',
-            image: image ? (image.currentSrc || image.src || '') : '',
-            reviewText: reviewNode?.textContent.trim() || '',
-            reviewPercent: percentMatch ? Number(percentMatch[1]) : NaN,
-            reviewCount: countMatch ? Number(countMatch[1].replace(/,/g, '')) : NaN,
-            release,
-            tags,
-            price: priceNode?.getAttribute('aria-label') || priceNode?.textContent.replace(/\s+/g, ' ').trim() || '',
-            addedDate,
-            removeButton
+            addedDate: addedDateLabel?.textContent.replace('찜한 날짜:', '').trim() || ''
         };
     }
 
+    function getWishlistVideoUrl(appId) {
+        if (wishlistMovieCache.has(appId)) return wishlistMovieCache.get(appId);
+        const request = requestSteamJson({
+            url: `https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(appId)}&cc=kr&l=koreana`,
+            timeout: 15000,
+            retryCount: 1,
+            retryDelay: () => 500,
+            httpErrorPrefix: 'Steam Store API',
+            parseResponse: parsed => {
+                const movies = parsed?.[appId]?.success && Array.isArray(parsed[appId]?.data?.movies)
+                    ? parsed[appId].data.movies : [];
+                const movie = movies.find(item => item && (item.mp4 || item.webm));
+                if (!movie) return '';
+                const sources = [movie.mp4?.['480'], movie.mp4?.max, movie.webm?.['480'], movie.webm?.max];
+                return sources.find(value => typeof value === 'string' && /^https?:\/\//i.test(value)) || '';
+            },
+            networkErrorMessage: 'Steam 영상 정보를 불러오지 못했습니다.',
+            timeoutErrorMessage: 'Steam 영상 정보 요청 시간이 초과되었습니다.'
+        }).catch(error => {
+            wishlistMovieCache.delete(appId);
+            throw error;
+        });
+        wishlistMovieCache.set(appId, request);
+        return request;
+    }
+
+    function updateWishlistToggleButton(button, appId) {
+        const removed = wishlistRemovedAppIds.has(String(appId));
+        button.textContent = removed ? '다시 찜' : '찜 해제';
+        button.classList.toggle('is-removed', removed);
+        button.setAttribute('aria-pressed', removed ? 'false' : 'true');
+        button.setAttribute('aria-label', removed ? '찜 목록에 다시 추가' : '찜 목록에서 해제');
+    }
+
+    function modifySteamWishlist(appId, action) {
+        const sessionId = String(window.g_sessionID || document.querySelector('input[name="sessionid"]')?.value || '');
+        if (!sessionId) return Promise.reject(new Error('Steam 세션 정보를 찾을 수 없습니다. 로그인 상태를 확인하세요.'));
+        if (typeof GM_xmlhttpRequest !== 'function') return Promise.reject(new Error('GM_xmlhttpRequest 권한이 없습니다.'));
+        const data = new URLSearchParams({ sessionid: sessionId, appid: String(appId) }).toString();
+        return new Promise((resolve, reject) => {
+            GM_xmlhttpRequest({
+                method: 'POST',
+                url: `https://store.steampowered.com/api/${action}towishlist`,
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+                data,
+                responseType: 'json',
+                onload: response => {
+                    let payload = response.response;
+                    if (!payload && response.responseText) {
+                        try { payload = JSON.parse(response.responseText); } catch (error) { /* handled below */ }
+                    }
+                    const success = response.status >= 200 && response.status < 300 &&
+                        (payload?.success === true || payload?.success === 1 || payload?.success === '1');
+                    if (success) resolve(true);
+                    else reject(new Error(payload?.error || `Steam 찜 목록 ${action === 'add' ? '추가' : '해제'}에 실패했습니다. (HTTP ${response.status})`));
+                },
+                onerror: () => reject(new Error('Steam 찜 목록 요청 중 네트워크 오류가 발생했습니다.')),
+                ontimeout: () => reject(new Error('Steam 찜 목록 요청 시간이 초과되었습니다.'))
+            });
+        });
+    }
+
+    async function toggleWishlistState(appId, button) {
+        const id = String(appId);
+        if (wishlistBusyAppIds.has(id)) return;
+        wishlistBusyAppIds.add(id);
+        button.disabled = true;
+        button.classList.add('is-loading');
+        const action = wishlistRemovedAppIds.has(id) ? 'add' : 'remove';
+        try {
+            await modifySteamWishlist(id, action);
+            if (action === 'remove') wishlistRemovedAppIds.add(id);
+            else wishlistRemovedAppIds.delete(id);
+            updateWishlistToggleButton(button, id);
+        } catch (error) {
+            console.warn('[Steam Bokdol Enhancer] 찜 목록 변경 실패:', error);
+            button.title = error.message || '찜 목록 변경에 실패했습니다.';
+        } finally {
+            wishlistBusyAppIds.delete(id);
+            button.disabled = false;
+            button.classList.remove('is-loading');
+        }
+    }
+
     function createWishlistGameCard(appId, row) {
-        const metadata = gameMetadataCache[appId] || {};
-        const native = getWishlistNativeInfo(row);
+        const id = String(appId);
+        const metadata = gameMetadataCache[id] || {};
+        if (row) {
+            wishlistRowsByAppId.set(id, row);
+            const nativeInfo = getWishlistNativeInfo(row);
+            if (nativeInfo.addedDate) wishlistAddedDates.set(id, nativeInfo.addedDate);
+        }
         const card = document.createElement('article');
         card.className = 'sbe-wishlist-card';
-        card.dataset.appId = appId;
+        card.dataset.appId = id;
+        card.classList.toggle('is-removed', wishlistRemovedAppIds.has(id));
 
         const link = document.createElement('a');
         link.className = 'sbe-wishlist-card-link';
-        link.href = `/app/${encodeURIComponent(appId)}/`;
-        link.setAttribute('aria-label', native.name || getSafeGameName(metadata, appId) || `App ${appId}`);
+        link.href = `/app/${encodeURIComponent(id)}/`;
+        const gameName = getSafeGameName(metadata, id, false) || 'Steam API 정보 불러오는 중';
+        link.setAttribute('aria-label', gameName);
 
         const imageWrap = document.createElement('div');
         imageWrap.className = 'sbe-wishlist-card-image-wrap';
@@ -325,9 +393,45 @@ export function startRuntime() {
         image.className = 'sbe-wishlist-card-image';
         image.loading = 'lazy';
         image.decoding = 'async';
-        image.alt = '';
-        image.src = native.image || metadata.header_image || '';
+        image.alt = gameName;
+        image.src = metadata.header_image || metadata.header_image_fallback || '';
         imageWrap.appendChild(image);
+
+        let previewVideo = null;
+        let pointerInside = false;
+        const startPreview = async () => {
+            if (previewVideo || !imageWrap.isConnected) return;
+            try {
+                const videoUrl = await getWishlistVideoUrl(id);
+                if (!videoUrl || !pointerInside || !imageWrap.isConnected) return;
+                previewVideo = document.createElement('video');
+                previewVideo.className = 'sbe-wishlist-card-preview';
+                previewVideo.muted = true;
+                previewVideo.loop = true;
+                previewVideo.autoplay = true;
+                previewVideo.playsInline = true;
+                previewVideo.preload = 'none';
+                previewVideo.src = videoUrl;
+                imageWrap.appendChild(previewVideo);
+                const playback = previewVideo.play();
+                if (playback && typeof playback.catch === 'function') playback.catch(() => {});
+            } catch (error) {
+                console.warn('[Steam Bokdol Enhancer] 찜 목록 영상 미리보기 조회 실패:', error);
+            }
+        };
+        imageWrap.addEventListener('pointerenter', () => {
+            pointerInside = true;
+            startPreview();
+        });
+        imageWrap.addEventListener('pointerleave', () => {
+            pointerInside = false;
+            if (previewVideo) {
+                previewVideo.pause();
+                try { previewVideo.currentTime = 0; } catch (error) { /* metadata may not be ready */ }
+                previewVideo.remove();
+                previewVideo = null;
+            }
+        });
         link.appendChild(imageWrap);
 
         const body = document.createElement('div');
@@ -336,64 +440,65 @@ export function startRuntime() {
         const name = document.createElement('a');
         name.className = 'sbe-wishlist-card-name';
         name.href = link.href;
-        name.textContent = native.name || getSafeGameName(metadata, appId) || `App ${appId}`;
+        name.textContent = gameName;
+
+        const price = document.createElement('div');
+        price.className = 'sbe-wishlist-card-price';
+        if (metadata.is_free) {
+            price.textContent = '무료';
+        } else if (metadata.final_formatted) {
+            price.textContent = metadata.final_formatted;
+            if (Number(metadata.discount_percent) > 0) price.classList.add('discounted');
+        } else {
+            price.textContent = '가격 정보 없음';
+        }
 
         const review = document.createElement('div');
         review.className = 'sbe-wishlist-card-review';
-        const percent = Number.isFinite(native.reviewPercent) ? native.reviewPercent : Number(metadata.review_percent_positive);
-        const reviewCount = Number.isFinite(native.reviewCount) ? native.reviewCount : Number(metadata.review_count);
+        const percent = Number(metadata.review_percent_positive);
+        const reviewCount = Number(metadata.review_count);
         if (Number.isFinite(percent) && Number.isFinite(reviewCount) && reviewCount > 0) {
             review.textContent = `평가 ${percent}% 긍정 · ${reviewCount.toLocaleString('ko-KR')}개`;
             review.classList.add(percent >= 80 ? 'positive' : percent >= 60 ? 'mixed' : 'negative');
         } else {
-            review.textContent = native.reviewText || '평가 정보 없음';
+            review.textContent = '평가 정보 없음';
         }
-
-        const price = document.createElement('div');
-        price.className = 'sbe-wishlist-card-price';
-        if (native.price) price.textContent = native.price;
-        else if (metadata.is_free) price.textContent = '무료';
-        else if (metadata.final_formatted) {
-            price.textContent = metadata.final_formatted;
-            if (Number(metadata.discount_percent) > 0) price.classList.add('discounted');
-        }
-
-        const details = document.createElement('div');
-        details.className = 'sbe-wishlist-card-details';
-        const developer = Array.isArray(metadata.developers) ? metadata.developers.slice(0, 2).join(', ') : '';
-        const release = native.release || (Number(metadata.release_timestamp) > 0
-            ? new Date(Number(metadata.release_timestamp) * 1000).toLocaleDateString('ko-KR') : '');
-        [developer, release, native.addedDate ? `찜한 날짜: ${native.addedDate}` : ''].filter(Boolean).forEach(value => {
-            const item = document.createElement('span');
-            item.textContent = value;
-            details.appendChild(item);
-        });
 
         const tags = document.createElement('div');
         tags.className = 'sbe-wishlist-card-tags';
         const metadataTags = Array.isArray(metadata.tags) ? metadata.tags.map(tag => tag.name || tag.englishName || '') : [];
-        (native.tags.length ? native.tags : metadataTags).slice(0, 5).forEach(tag => {
+        metadataTags.slice(0, 5).forEach(tag => {
             const label = String(tag || '').trim();
             if (!label) return;
             const chip = document.createElement('span');
             chip.textContent = label;
             tags.appendChild(chip);
         });
+        if (!tags.childElementCount) {
+            const empty = document.createElement('span');
+            empty.className = 'is-empty';
+            empty.textContent = '태그 정보 없음';
+            tags.appendChild(empty);
+        }
 
-        const actions = document.createElement('div');
-        actions.className = 'sbe-wishlist-card-actions';
-        const removeButton = document.createElement('button');
-        removeButton.type = 'button';
-        removeButton.className = 'sbe-wishlist-remove';
-        removeButton.textContent = '찜 해제';
-        removeButton.addEventListener('click', event => {
+        const footer = document.createElement('div');
+        footer.className = 'sbe-wishlist-card-footer';
+        const addedDate = document.createElement('span');
+        addedDate.className = 'sbe-wishlist-card-added-date';
+        addedDate.textContent = wishlistAddedDates.get(id) || '찜한 날짜 정보 없음';
+
+        const toggleButton = document.createElement('button');
+        toggleButton.type = 'button';
+        toggleButton.className = 'sbe-wishlist-toggle';
+        updateWishlistToggleButton(toggleButton, id);
+        toggleButton.disabled = wishlistBusyAppIds.has(id);
+        toggleButton.addEventListener('click', event => {
             event.preventDefault();
             event.stopPropagation();
-            if (native.removeButton) native.removeButton.click();
-            else if (typeof window.RemoveFromWishlist === 'function') window.RemoveFromWishlist(Number(appId));
+            toggleWishlistState(id, toggleButton);
         });
-        actions.appendChild(removeButton);
-        body.append(name, review, price, details, tags, actions);
+        footer.append(addedDate, toggleButton);
+        body.append(name, price, review, tags, footer);
         card.append(link, body);
         return card;
     }
@@ -402,7 +507,7 @@ export function startRuntime() {
         const root = document.getElementById(WISHLIST_GRID_ROOT_ID);
         if (!root) return;
         const previous = root.querySelector(`.sbe-wishlist-card[data-app-id="${appId}"]`);
-        const next = createWishlistGameCard(appId, row);
+        const next = createWishlistGameCard(appId, row || wishlistRowsByAppId.get(String(appId)) || null);
         if (previous) previous.replaceWith(next);
         else root.querySelector('.sbe-wishlist-grid')?.appendChild(next);
     }
@@ -416,10 +521,7 @@ export function startRuntime() {
             try {
                 const updated = await fetchMetadataBatch(batch);
                 if (!isWishlistPage() || renderToken !== wishlistGridRenderToken) return;
-                updated.forEach(appId => {
-                    const row = getWishlistRows().find(item => getWishlistAppId(item) === String(appId));
-                    if (row) updateWishlistGridCard(String(appId), row);
-                });
+                updated.forEach(appId => updateWishlistGridCard(String(appId), wishlistRowsByAppId.get(String(appId)) || null));
             } catch (error) {
                 console.warn('[Steam Bokdol Enhancer] 찜 목록 메타데이터 조회 실패:', error);
             }
@@ -431,7 +533,15 @@ export function startRuntime() {
     function renderWishlistGrid() {
         if (!isWishlistPage() || !document.body || wishlistGridBusy) return;
         const rows = getWishlistRows();
-        if (!rows.length) {
+        rows.forEach(row => {
+            const appId = getWishlistAppId(row);
+            if (!appId) return;
+            wishlistSessionAppIds.add(appId);
+            wishlistRowsByAppId.set(appId, row);
+            const addedDate = getWishlistNativeInfo(row).addedDate;
+            if (addedDate) wishlistAddedDates.set(appId, addedDate);
+        });
+        if (!wishlistSessionAppIds.size) {
             document.getElementById(WISHLIST_GRID_ROOT_ID)?.remove();
             document.querySelector('[data-rfd-droppable-id="droppable"]')?.classList.remove('sbe-wishlist-native-hidden');
             return;
@@ -439,9 +549,10 @@ export function startRuntime() {
         wishlistGridBusy = true;
         try {
             const modernRows = rows.filter(row => row.matches('[data-rfd-draggable-id^="WishlistItem-"]'));
-            const droppable = modernRows.length ? modernRows[0].closest('[data-rfd-droppable-id="droppable"]') : null;
-            const anchor = droppable || rows[0];
-            const host = anchor.parentElement;
+            const droppable = modernRows.length ? modernRows[0].closest('[data-rfd-droppable-id="droppable"]') :
+                document.querySelector('[data-rfd-droppable-id="droppable"]');
+            const anchor = droppable || rows[0] || document.getElementById(WISHLIST_GRID_ROOT_ID);
+            const host = anchor?.parentElement;
             if (!host) return;
 
             let root = document.getElementById(WISHLIST_GRID_ROOT_ID);
@@ -450,21 +561,18 @@ export function startRuntime() {
                 root.id = WISHLIST_GRID_ROOT_ID;
                 root.innerHTML = '<div class="sbe-wishlist-heading"><h2>찜 목록</h2><span class="sbe-wishlist-count"></span></div><div class="sbe-wishlist-grid"></div>';
             }
-            if (root.parentElement !== host || root.nextElementSibling !== anchor) host.insertBefore(root, anchor);
+            if (root.parentElement !== host || (anchor !== root && root.nextElementSibling !== anchor)) host.insertBefore(root, anchor);
 
             const grid = root.querySelector('.sbe-wishlist-grid');
-            const appRows = new Map();
-            rows.forEach(row => {
-                const appId = getWishlistAppId(row);
-                if (appId) appRows.set(appId, row);
-            });
-            const appIds = [...appRows.keys()];
+            const appIds = [...wishlistSessionAppIds];
             root.querySelector('.sbe-wishlist-count').textContent = `${appIds.length}개 게임`;
             const existing = new Map(Array.from(grid.querySelectorAll('.sbe-wishlist-card')).map(card => [card.dataset.appId, card]));
             appIds.forEach(appId => {
-                const row = appRows.get(appId);
                 const current = existing.get(appId);
-                if (!current) grid.appendChild(createWishlistGameCard(appId, row));
+                if (!current) grid.appendChild(createWishlistGameCard(appId, wishlistRowsByAppId.get(appId) || null));
+                else if (current.dataset.metadataVersion !== String(gameMetadataCache[appId]?.cachedAt || 0)) {
+                    current.dataset.metadataVersion = String(gameMetadataCache[appId]?.cachedAt || 0);
+                }
                 existing.delete(appId);
             });
             existing.forEach(card => card.remove());
