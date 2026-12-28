@@ -303,7 +303,7 @@ function startRuntime() {
     const STEAM_API_KEY_STORAGE_KEY = 'steamWebApiKey';
     const STEAM_METADATA_CACHE_KEY = 'steamBrowseMetadataCache';
     const CUSTOM_GAME_NAMES_STORAGE_KEY = 'crackedGameCustomNames';
-    const STEAM_METADATA_CACHE_VERSION = 6;
+    const STEAM_METADATA_CACHE_VERSION = 5;
     const STEAM_METADATA_CACHE_TTL = 6 * 60 * 60 * 1000;
     const STEAM_METADATA_BATCH_SIZE = 20;
     const STEAM_TAG_NAME_CACHE_KEY = 'steamStoreTagNameCache';
