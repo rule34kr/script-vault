@@ -364,13 +364,6 @@ export function installStyles(GM_addStyle) {
             color: #c7d5e0;
             font-family: Arial, Helvetica, sans-serif;
         }
-        #sbe-wishlist-grid-root .sbe-wishlist-heading {
-            display: flex; align-items: baseline; gap: 12px; margin: 0 0 14px;
-        }
-        #sbe-wishlist-grid-root .sbe-wishlist-heading h2 {
-            margin: 0; color: #fff; font-size: 20px; font-weight: 600;
-        }
-        #sbe-wishlist-grid-root .sbe-wishlist-count { color: #8f98a0; font-size: 12px; }
         #sbe-wishlist-grid-root .sbe-wishlist-grid {
             display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px;
         }
@@ -400,7 +393,7 @@ export function installStyles(GM_addStyle) {
             transform: scale(1.08); box-shadow: 0 12px 30px rgba(0,0,0,.58);
         }
         #sbe-wishlist-grid-root .sbe-wishlist-card-body {
-            display: flex; flex: 1 1 auto; min-width: 0; flex-direction: column; gap: 5px; padding: 9px 11px 7px;
+            display: flex; flex: 1 1 auto; min-width: 0; flex-direction: column; gap: 3px; padding: 9px 11px 7px;
         }
         #sbe-wishlist-grid-root .sbe-wishlist-card-name {
             display: -webkit-box; overflow: hidden; min-height: 2.4em; max-height: 2.4em;
@@ -408,7 +401,7 @@ export function installStyles(GM_addStyle) {
             margin: 0; text-decoration: none; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
         }
         #sbe-wishlist-grid-root .sbe-wishlist-card-name:hover { color: #66c0f4; }
-        #sbe-wishlist-grid-root .sbe-wishlist-card-price { margin-top: 2px; color: #e1eaf2; font-size: 13px; font-weight: 650; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-price { margin-top: 0; color: #e1eaf2; font-size: 13px; font-weight: 650; }
         #sbe-wishlist-grid-root .sbe-wishlist-card-price.discounted { color: #a4d007; }
         #sbe-wishlist-grid-root .sbe-wishlist-card-review { color: #8f98a0; font-size: 11px; line-height: 1.35; }
         #sbe-wishlist-grid-root .sbe-wishlist-card-review.positive { color: #a4d007; }
@@ -425,7 +418,7 @@ export function installStyles(GM_addStyle) {
         }
         #sbe-wishlist-grid-root .sbe-wishlist-card-footer {
             display: flex; align-items: center; justify-content: space-between; gap: 8px;
-            margin-top: 2px; padding-top: 2px;
+            margin-top: auto; padding-top: 3px;
         }
         #sbe-wishlist-grid-root .sbe-wishlist-card-added-date {
             min-width: 0; overflow: hidden; color: #8292a2; font-size: 10px;
