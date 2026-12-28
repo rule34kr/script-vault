@@ -297,8 +297,22 @@ export function startRuntime() {
                     ? parsed[appId].data.movies : [];
                 const movie = movies.find(item => item && (item.mp4 || item.webm));
                 if (!movie) return '';
-                const sources = [movie.mp4?.['480'], movie.mp4?.max, movie.webm?.['480'], movie.webm?.max];
-                return sources.find(value => typeof value === 'string' && /^https?:\/\//i.test(value)) || '';
+                const sources = [movie.webm?.['480'], movie.webm?.max, movie.mp4?.['480'], movie.mp4?.max];
+                const trailerUrl = sources.find(value => typeof value === 'string' && /^https?:\/\//i.test(value));
+                if (!trailerUrl) return '';
+                try {
+                    const microtrailer = new URL(trailerUrl);
+                    if (!/(^|\/)store_trailers\//i.test(microtrailer.pathname)) return '';
+                    microtrailer.pathname = microtrailer.pathname
+                        .replace(/\/store_trailers\/steam\/apps\/(\d+)\//i, '/store_trailers/$1/')
+                        .replace(/\/[^/]+$/, '/microtrailer.webm');
+                    microtrailer.hostname = 'video.fastly.steamstatic.com';
+                    microtrailer.search = '';
+                    microtrailer.hash = '';
+                    return microtrailer.href;
+                } catch (error) {
+                    return '';
+                }
             },
             networkErrorMessage: 'Steam 영상 정보를 불러오지 못했습니다.',
             timeoutErrorMessage: 'Steam 영상 정보 요청 시간이 초과되었습니다.'
@@ -326,7 +340,7 @@ export function startRuntime() {
         return new Promise((resolve, reject) => {
             GM_xmlhttpRequest({
                 method: 'POST',
-                url: `https://store.steampowered.com/api/${action}towishlist`,
+                url: `https://store.steampowered.com/api/${action === 'remove' ? 'removefrom' : 'add'}towishlist`,
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
                 data,
                 responseType: 'json',
