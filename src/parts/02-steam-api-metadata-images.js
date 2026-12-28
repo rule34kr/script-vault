@@ -128,7 +128,7 @@
     function steamLocalizedTagNamesRequest(tagIds, language = 'koreana', retryCount = 1) {
         const apiKey = getSteamApiKey();
         if (!apiKey) return Promise.reject(new Error('Steam Web API 키가 설정되지 않았습니다.'));
-        const ids = [...new Set((tagIds || []).map(value => String(value)).filter(value => /^\\d+$/.test(value)))];
+        const ids = [...new Set((tagIds || []).map(value => String(value)).filter(value => /^\d+$/.test(value)))];
         if (!ids.length) return Promise.resolve([]);
         const params = new URLSearchParams();
         params.set('key', apiKey);
