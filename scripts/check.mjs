@@ -10,7 +10,7 @@ const distribution = readFileSync(resolve(root, 'scripts/steam-bokdol-enhancer.u
 
 assert.equal(source, distribution, 'Built userscript must match the ESM modules and ordered runtime fragments.');
 assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
-assert.match(source, /^\/\/ @version\s+5\.31\s*$/m, 'Expected release version 5.32.');
+assert.match(source, /^\/\/ @version\s+5\.32\s*$/m, 'Expected release version 5.32.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
 assert.ok(source.includes("CUSTOM_GAME_NAMES_STORAGE_KEY = 'crackedGameCustomNames'"), 'Custom game names must use independent storage.');
 assert.ok(source.includes("if (!/^\\d+$/.test(String(appId))"), 'Legacy custom-name migration must validate numeric App IDs.');
