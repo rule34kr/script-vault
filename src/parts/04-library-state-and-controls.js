@@ -17,17 +17,41 @@
         return metadata && Array.isArray(metadata.franchises) ? String(metadata.franchises[0] || '') : '';
     }
 
+    // 검색 결과 문자열은 메타데이터 참조와 사용자 지정 이름이 바뀔 때만 다시 계산합니다.
+    const crackedGameSearchTextCache = new Map();
+
     function getCrackedGameSearchText(appId, metadata) {
+        const key = String(appId);
+        const customName = String(customGameNames[key] || '');
+        const cached = crackedGameSearchTextCache.get(key);
+        if (cached && cached.metadata === metadata && cached.customName === customName &&
+            cached.developers === metadata.developers && cached.publishers === metadata.publishers &&
+            cached.franchises === metadata.franchises && cached.genres === metadata.genres &&
+            cached.tags === metadata.tags) {
+            return cached.text;
+        }
+
         const fields = [
-            appId,
-            getCrackedGameName(appId, metadata),
+            key,
+            getCrackedGameName(key, metadata),
             ...(metadata.developers || []),
             ...(metadata.publishers || []),
             ...(metadata.franchises || []),
             ...(metadata.genres || []),
             ...(metadata.tags || []).flatMap(tag => [tag.name, tag.englishName])
         ];
-        return fields.filter(Boolean).join(' ').toLocaleLowerCase();
+        const text = fields.filter(Boolean).join(' ').toLocaleLowerCase();
+        crackedGameSearchTextCache.set(key, {
+            metadata,
+            customName,
+            developers: metadata.developers,
+            publishers: metadata.publishers,
+            franchises: metadata.franchises,
+            genres: metadata.genres,
+            tags: metadata.tags,
+            text
+        });
+        return text;
     }
 
     function matchesCrackedGameFilters(appId) {
