@@ -9,6 +9,7 @@ const source = createBundle();
 const distribution = readFileSync(resolve(root, 'scripts/steam-bokdol-enhancer.user.js'), 'utf8');
 
 assert.equal(source, distribution, 'Built userscript must match the complete ESM source graph.');
+assert.ok(source.includes('function installStyles(GM_addStyle)'), 'Styles must be isolated in their own ESM module.');
 assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
 assert.match(source, /^\/\/ @version\s+5\.33\s*$/m, 'Expected release version 5.33.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
@@ -27,7 +28,7 @@ assert.ok(source.includes('const BackupManager = Object.freeze({'), 'Backup API 
 assert.ok(source.includes("const fullScanRequired = !rows.length && document.body.classList.contains('app_details_page')"), 'App detail pages must retain the purchase-button recovery scan.');
 
 const entry = readFileSync(resolve(root, 'src/main.js'), 'utf8');
-for (const moduleName of ['steam-transport', 'game-name-utils', 'metadata-utils', 'highlight-mutation-observer', 'runtime']) {
+for (const moduleName of ['steam-transport', 'game-name-utils', 'metadata-utils', 'highlight-mutation-observer', 'styles', 'runtime']) {
   assert.ok(entry.includes('./modules/' + moduleName + '.js'), 'Missing ESM import: ' + moduleName);
 }
 const runtime = readFileSync(resolve(root, 'src/modules/runtime.js'), 'utf8');
