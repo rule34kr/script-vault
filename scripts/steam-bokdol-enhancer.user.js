@@ -457,6 +457,7 @@ function startRuntime() {
     let wishlistGridObserver = null;
     let wishlistGridRenderTimer = null;
     let wishlistGridBusy = false;
+    let wishlistClickHandlerInstalled = false;
     const wishlistSessionAppIds = new Set();
     const wishlistRowsByAppId = new Map();
     const wishlistAddedDates = new Map();
@@ -696,13 +697,6 @@ function startRuntime() {
         updateWishlistToggleButton(toggleButton, id);
         toggleButton.disabled = wishlistBusyAppIds.has(id);
         toggleButton.dataset.wishlistToggle = id;
-        toggleButton.addEventListener('click', event => {
-            event.preventDefault();
-            event.stopPropagation();
-            event.stopImmediatePropagation();
-            if (toggleButton.disabled) return;
-            toggleWishlistState(id, toggleButton);
-        });
         footer.append(addedDate, toggleButton);
         body.append(name, price, review, tags, footer);
         card.append(link, body);
@@ -764,13 +758,12 @@ function startRuntime() {
             if (!root) {
                 root = document.createElement('section');
                 root.id = WISHLIST_GRID_ROOT_ID;
-                root.innerHTML = '<div class="sbe-wishlist-heading"><h2>찜 목록</h2><span class="sbe-wishlist-count"></span></div><div class="sbe-wishlist-grid"></div>';
+                root.innerHTML = '<div class="sbe-wishlist-grid"></div>';
             }
             if (root.parentElement !== host || (anchor !== root && root.nextElementSibling !== anchor)) host.insertBefore(root, anchor);
 
             const grid = root.querySelector('.sbe-wishlist-grid');
             const appIds = [...wishlistSessionAppIds];
-            root.querySelector('.sbe-wishlist-count').textContent = `${appIds.length}개 게임`;
             const existing = new Map(Array.from(grid.querySelectorAll('.sbe-wishlist-card')).map(card => [card.dataset.appId, card]));
             appIds.forEach(appId => {
                 const current = existing.get(appId);
@@ -802,6 +795,18 @@ function startRuntime() {
 
     function initWishlistGrid() {
         if (!isWishlistPage()) return;
+        if (!wishlistClickHandlerInstalled) {
+            document.addEventListener('click', event => {
+                const path = typeof event.composedPath === 'function' ? event.composedPath() : [event.target];
+                const button = path.find(node => node && typeof node.matches === 'function' && node.matches('#sbe-wishlist-grid-root .sbe-wishlist-toggle'));
+                if (!button || button.disabled) return;
+                event.preventDefault();
+                event.stopPropagation();
+                event.stopImmediatePropagation();
+                toggleWishlistState(button.dataset.wishlistToggle, button);
+            }, true);
+            wishlistClickHandlerInstalled = true;
+        }
         renderWishlistGrid();
         if (wishlistGridObserver) wishlistGridObserver.disconnect();
         wishlistGridObserver = new MutationObserver(records => {
@@ -3207,13 +3212,6 @@ function installStyles(GM_addStyle) {
             color: #c7d5e0;
             font-family: Arial, Helvetica, sans-serif;
         }
-        #sbe-wishlist-grid-root .sbe-wishlist-heading {
-            display: flex; align-items: baseline; gap: 12px; margin: 0 0 14px;
-        }
-        #sbe-wishlist-grid-root .sbe-wishlist-heading h2 {
-            margin: 0; color: #fff; font-size: 20px; font-weight: 600;
-        }
-        #sbe-wishlist-grid-root .sbe-wishlist-count { color: #8f98a0; font-size: 12px; }
         #sbe-wishlist-grid-root .sbe-wishlist-grid {
             display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px;
         }
@@ -3243,7 +3241,7 @@ function installStyles(GM_addStyle) {
             transform: scale(1.08); box-shadow: 0 12px 30px rgba(0,0,0,.58);
         }
         #sbe-wishlist-grid-root .sbe-wishlist-card-body {
-            display: flex; flex: 1 1 auto; min-width: 0; flex-direction: column; gap: 5px; padding: 9px 11px 7px;
+            display: flex; flex: 1 1 auto; min-width: 0; flex-direction: column; gap: 3px; padding: 9px 11px 7px;
         }
         #sbe-wishlist-grid-root .sbe-wishlist-card-name {
             display: -webkit-box; overflow: hidden; min-height: 2.4em; max-height: 2.4em;
@@ -3251,7 +3249,7 @@ function installStyles(GM_addStyle) {
             margin: 0; text-decoration: none; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
         }
         #sbe-wishlist-grid-root .sbe-wishlist-card-name:hover { color: #66c0f4; }
-        #sbe-wishlist-grid-root .sbe-wishlist-card-price { margin-top: 2px; color: #e1eaf2; font-size: 13px; font-weight: 650; }
+        #sbe-wishlist-grid-root .sbe-wishlist-card-price { margin-top: 0; color: #e1eaf2; font-size: 13px; font-weight: 650; }
         #sbe-wishlist-grid-root .sbe-wishlist-card-price.discounted { color: #a4d007; }
         #sbe-wishlist-grid-root .sbe-wishlist-card-review { color: #8f98a0; font-size: 11px; line-height: 1.35; }
         #sbe-wishlist-grid-root .sbe-wishlist-card-review.positive { color: #a4d007; }
@@ -3268,7 +3266,7 @@ function installStyles(GM_addStyle) {
         }
         #sbe-wishlist-grid-root .sbe-wishlist-card-footer {
             display: flex; align-items: center; justify-content: space-between; gap: 8px;
-            margin-top: 2px; padding-top: 2px;
+            margin-top: auto; padding-top: 3px;
         }
         #sbe-wishlist-grid-root .sbe-wishlist-card-added-date {
             min-width: 0; overflow: hidden; color: #8292a2; font-size: 10px;
