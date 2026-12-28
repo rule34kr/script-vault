@@ -10,7 +10,7 @@ export function createBackupDataTools({
             throw new Error('백업 데이터 형식이 올바르지 않습니다.');
         }
         const appIds = Object.keys(data)
-            .filter(appId => /^\\d+$/.test(appId) && !!data[appId])
+            .filter(appId => /^\d+$/.test(appId) && !!data[appId])
             .sort((a, b) => Number(a) - Number(b));
         const normalized = {};
         appIds.forEach(appId => { normalized[appId] = true; });
