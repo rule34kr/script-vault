@@ -2,7 +2,7 @@
 // @name         Steam Bokdol Enhancer
 // @name:ko      스팀 복돌 인핸서
 // @namespace    https://github.com/rule34kr/script-vault
-// @version      5.30
+// @version      5.31
 // @updateURL    https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @downloadURL  https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @description     Enhances the Steam Store with interactive game highlighting and a dedicated library for managing marked games. Browse your collection with search, sorting, filters, tag selection, and franchise grouping. Retrieve game details, prices, images, release dates, platforms, developers, and review scores through the Steam Web API. Includes local and cloud backup, restore, and automatic backup support.
@@ -20,9 +20,77 @@
 // @grant        GM_xmlhttpRequest
 // @connect      api.steampowered.com
 // ==/UserScript==
-
 (function() {
     'use strict';
+
+// Bundled from src/modules/steam-transport.js
+// Stateless transport helpers shared by Steam API endpoints.
+function delay(milliseconds) {
+    return new Promise(resolve => window.setTimeout(resolve, milliseconds));
+}
+
+// Centralized Steam JSON transport, retry, timeout, and response parsing.
+function requestSteamJson({
+    url,
+    timeout,
+    retryCount,
+    retryDelay,
+    httpErrorPrefix,
+    parseResponse,
+    networkErrorMessage,
+    timeoutErrorMessage
+}) {
+    if (typeof GM_xmlhttpRequest !== 'function') {
+        return Promise.reject(new Error('GM_xmlhttpRequest 권한이 없습니다. Tampermonkey 스크립트를 다시 저장하고 권한을 확인하세요.'));
+    }
+
+    return new Promise((resolve, reject) => {
+        let attempt = 0;
+        const retryOrReject = (error, finalMessage = null) => {
+            if (attempt <= retryCount) {
+                delay(retryDelay(attempt)).then(send);
+            } else {
+                reject(finalMessage ? new Error(finalMessage) : error);
+            }
+        };
+        const send = () => {
+            attempt++;
+            GM_xmlhttpRequest({
+                method: 'GET',
+                url,
+                timeout,
+                headers: { 'Accept': 'application/json' },
+                onload: response => {
+                    try {
+                        if (response.status < 200 || response.status >= 300) {
+                            throw new Error(`${httpErrorPrefix} HTTP ${response.status}`);
+                        }
+                        resolve(parseResponse(JSON.parse(response.responseText)));
+                    } catch (error) {
+                        retryOrReject(error);
+                    }
+                },
+                onerror: () => retryOrReject(new Error(networkErrorMessage), networkErrorMessage),
+                ontimeout: () => retryOrReject(new Error(timeoutErrorMessage), timeoutErrorMessage)
+            });
+        };
+        send();
+    });
+}
+
+// Bundled from src/modules/game-name-utils.js
+// Pure game-name validation helpers; no Steam or browser state is accessed.
+function isValidGameName(value, appId) {
+    if (typeof value !== 'string') return false;
+    const name = value.trim();
+    return !!name && name !== String(appId) && !/^app\s*id\s*[:#]?\s*\d+$/i.test(name);
+}
+
+function containsHangul(value) {
+    return typeof value === 'string' && /[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(value);
+}
+
+
 
     GM_addStyle(`
         /* 1. 하이라이트 배경 스타일 (제공 데이터 100% 복제) */
@@ -1149,16 +1217,6 @@
         return typeof value === 'string' ? value.trim() : '';
     }
 
-    function isValidGameName(value, appId) {
-        if (typeof value !== 'string') return false;
-        const name = value.trim();
-        return !!name && name !== String(appId) && !/^app\s*id\s*[:#]?\s*\d+$/i.test(name);
-    }
-
-    function containsHangul(value) {
-        return typeof value === 'string' && /[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(value);
-    }
-
     function getSafeGameName(metadata, appId, includeCustomName = true) {
         if (!metadata || typeof metadata !== 'object') return '';
         const customName = customGameNames[String(appId)];
@@ -1168,60 +1226,6 @@
         if (isValidGameName(metadata.defaultName, appId)) return metadata.defaultName.trim();
         if (isValidGameName(metadata.name, appId)) return metadata.name.trim();
         return '';
-    }
-
-    function delay(milliseconds) {
-        return new Promise(resolve => window.setTimeout(resolve, milliseconds));
-    }
-
-    // Steam API의 공통 전송·재시도 흐름을 한 곳에서 관리합니다.
-    // 엔드포인트별 URL, 응답 검증, 재시도 간격, 사용자 메시지는 호출부에서 지정합니다.
-    function requestSteamJson({
-        url,
-        timeout,
-        retryCount,
-        retryDelay,
-        httpErrorPrefix,
-        parseResponse,
-        networkErrorMessage,
-        timeoutErrorMessage
-    }) {
-        if (typeof GM_xmlhttpRequest !== 'function') {
-            return Promise.reject(new Error('GM_xmlhttpRequest 권한이 없습니다. Tampermonkey 스크립트를 다시 저장하고 권한을 확인하세요.'));
-        }
-
-        return new Promise((resolve, reject) => {
-            let attempt = 0;
-            const retryOrReject = (error, finalMessage = null) => {
-                if (attempt <= retryCount) {
-                    delay(retryDelay(attempt)).then(send);
-                } else {
-                    reject(finalMessage ? new Error(finalMessage) : error);
-                }
-            };
-            const send = () => {
-                attempt++;
-                GM_xmlhttpRequest({
-                    method: 'GET',
-                    url,
-                    timeout,
-                    headers: { 'Accept': 'application/json' },
-                    onload: response => {
-                        try {
-                            if (response.status < 200 || response.status >= 300) {
-                                throw new Error(`${httpErrorPrefix} HTTP ${response.status}`);
-                            }
-                            resolve(parseResponse(JSON.parse(response.responseText)));
-                        } catch (error) {
-                            retryOrReject(error);
-                        }
-                    },
-                    onerror: () => retryOrReject(new Error(networkErrorMessage), networkErrorMessage),
-                    ontimeout: () => retryOrReject(new Error(timeoutErrorMessage), timeoutErrorMessage)
-                });
-            };
-            send();
-        });
     }
 
     function steamWebApiRequest(appIds, language, retryCount = 2) {
