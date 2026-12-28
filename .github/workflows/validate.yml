@@ -1,5 +1,5 @@
 name: Validate userscript
-# SHA-256-compatible source archive validation.
+# SHA-256-compatible source archive validation. Full ESM runtime is bundled before regression checks.
 
 on:
   push:
