@@ -257,20 +257,53 @@ export function startRuntime() {
     }
 
     function getWishlistRows() {
+        const modernRows = Array.from(document.querySelectorAll('[data-rfd-draggable-id^="WishlistItem-"]'))
+            .filter(item => item.querySelector('.as-note[data-appid]'));
+        if (modernRows.length) return modernRows;
         return Array.from(document.querySelectorAll('#wishlist_ctn .wishlist_row[data-app-id], #wishlist_ctn .wishlist_row[data-appid]'));
     }
 
     function getWishlistAppId(row) {
-        const value = row && (row.dataset.appId || row.dataset.appid || row.getAttribute('data-app-id') || row.getAttribute('data-appid'));
-        return /^\\d+$/.test(String(value || '')) ? String(value) : '';
+        const note = row && row.querySelector('.as-note[data-appid]');
+        const value = note?.getAttribute('data-appid')
+            || (row && (row.dataset.appId || row.dataset.appid || row.getAttribute('data-app-id') || row.getAttribute('data-appid')));
+        return /^\d+$/.test(String(value || '')) ? String(value) : '';
     }
 
     function getWishlistNativeInfo(row) {
-        const image = row && row.querySelector('.wishlist_image img, .capsule img, img');
-        const title = row && row.querySelector('.title, .wishlist_title, [class*="title"]');
+        const appLinks = Array.from(row?.querySelectorAll('a[href*="/app/"]') || []);
+        const titleLink = appLinks.find(link => link.textContent.trim());
+        const imageLink = appLinks.find(link => link.querySelector('img'));
+        const image = imageLink?.querySelector('img');
+        const reviewNode = row?.querySelector('[title*="개 중"][title*="%"]');
+        const reviewTitle = reviewNode?.getAttribute('title') || '';
+        const percentMatch = reviewTitle.match(/중\s*(\d+)%/);
+        const countMatch = reviewTitle.match(/([\d,]+)\s*개\s*중/);
+        const releaseLabel = Array.from(row?.querySelectorAll('*') || [])
+            .find(element => element.children.length === 0 && element.textContent.trim() === '출시일:');
+        const release = releaseLabel?.parentElement?.textContent.replace('출시일:', '').trim() || '';
+        const tagsLabel = Array.from(row?.querySelectorAll('*') || [])
+            .find(element => element.children.length === 0 && element.textContent.trim() === '사용자 태그:');
+        const tags = tagsLabel?.parentElement
+            ? Array.from(tagsLabel.parentElement.querySelectorAll('button')).map(button => button.textContent.trim()).filter(Boolean)
+            : [];
+        const priceNode = row?.querySelector('[aria-label*="할인"][aria-label*="할인가"]');
+        const addedDateLabel = Array.from(row?.querySelectorAll('*') || [])
+            .find(element => element.children.length === 0 && element.textContent.trim().startsWith('찜한 날짜:'));
+        const addedDate = addedDateLabel?.textContent.replace('찜한 날짜:', '').trim() || '';
+        const removeButton = Array.from(row?.querySelectorAll('button') || [])
+            .find(button => button.textContent.trim() === '삭제');
         return {
-            name: title ? title.textContent.trim() : '',
-            image: image ? (image.currentSrc || image.src || '') : ''
+            name: titleLink?.textContent.trim() || '',
+            image: image ? (image.currentSrc || image.src || '') : '',
+            reviewText: reviewNode?.textContent.trim() || '',
+            reviewPercent: percentMatch ? Number(percentMatch[1]) : NaN,
+            reviewCount: countMatch ? Number(countMatch[1].replace(/,/g, '')) : NaN,
+            release,
+            tags,
+            price: priceNode?.textContent.replace(/\s+/g, ' ').trim() || '',
+            addedDate,
+            removeButton
         };
     }
 
@@ -283,8 +316,8 @@ export function startRuntime() {
 
         const link = document.createElement('a');
         link.className = 'sbe-wishlist-card-link';
-        link.href = `/app/${encodeURIComponent(appId)}/`;
-        link.setAttribute('aria-label', native.name || getSafeGameName(metadata, appId) || `App ${appId}`);
+        link.href = \`/app/\${encodeURIComponent(appId)}/\`;
+        link.setAttribute('aria-label', native.name || getSafeGameName(metadata, appId) || \`App \${appId}\`);
 
         const imageWrap = document.createElement('div');
         imageWrap.className = 'sbe-wishlist-card-image-wrap';
@@ -293,7 +326,7 @@ export function startRuntime() {
         image.loading = 'lazy';
         image.decoding = 'async';
         image.alt = '';
-        image.src = metadata.header_image || native.image || '';
+        image.src = native.image || metadata.header_image || '';
         imageWrap.appendChild(image);
         link.appendChild(imageWrap);
 
@@ -303,33 +336,34 @@ export function startRuntime() {
         const name = document.createElement('a');
         name.className = 'sbe-wishlist-card-name';
         name.href = link.href;
-        name.textContent = getSafeGameName(metadata, appId) || native.name || `App ${appId}`;
+        name.textContent = native.name || getSafeGameName(metadata, appId) || \`App \${appId}\`;
 
         const review = document.createElement('div');
         review.className = 'sbe-wishlist-card-review';
-        const percent = Number(metadata.review_percent_positive);
-        const reviewCount = Number(metadata.review_count);
+        const percent = Number.isFinite(native.reviewPercent) ? native.reviewPercent : Number(metadata.review_percent_positive);
+        const reviewCount = Number.isFinite(native.reviewCount) ? native.reviewCount : Number(metadata.review_count);
         if (Number.isFinite(percent) && Number.isFinite(reviewCount) && reviewCount > 0) {
-            review.textContent = `평가 ${percent}% 긍정 · ${reviewCount.toLocaleString('ko-KR')}개`;
+            review.textContent = \`평가 \${percent}% 긍정 · \${reviewCount.toLocaleString('ko-KR')}개\`;
             review.classList.add(percent >= 80 ? 'positive' : percent >= 60 ? 'mixed' : 'negative');
         } else {
-            review.textContent = '평가 정보 없음';
+            review.textContent = native.reviewText || '평가 정보 없음';
         }
 
         const price = document.createElement('div');
         price.className = 'sbe-wishlist-card-price';
-        if (metadata.is_free) price.textContent = '무료';
+        if (native.price) price.textContent = native.price;
+        else if (metadata.is_free) price.textContent = '무료';
         else if (metadata.final_formatted) {
             price.textContent = metadata.final_formatted;
             if (Number(metadata.discount_percent) > 0) price.classList.add('discounted');
-        } else price.textContent = '';
+        }
 
         const details = document.createElement('div');
         details.className = 'sbe-wishlist-card-details';
         const developer = Array.isArray(metadata.developers) ? metadata.developers.slice(0, 2).join(', ') : '';
-        const release = Number(metadata.release_timestamp) > 0
-            ? new Date(Number(metadata.release_timestamp) * 1000).toLocaleDateString('ko-KR') : '';
-        [developer, release].filter(Boolean).forEach(value => {
+        const release = native.release || (Number(metadata.release_timestamp) > 0
+            ? new Date(Number(metadata.release_timestamp) * 1000).toLocaleDateString('ko-KR') : '');
+        [developer, release, native.addedDate ? \`찜한 날짜: \${native.addedDate}\` : ''].filter(Boolean).forEach(value => {
             const item = document.createElement('span');
             item.textContent = value;
             details.appendChild(item);
@@ -337,13 +371,15 @@ export function startRuntime() {
 
         const tags = document.createElement('div');
         tags.className = 'sbe-wishlist-card-tags';
-        (Array.isArray(metadata.tags) ? metadata.tags : []).slice(0, 5).forEach(tag => {
-            const label = String(tag.name || tag.englishName || '').trim();
+        const metadataTags = Array.isArray(metadata.tags) ? metadata.tags.map(tag => tag.name || tag.englishName || '') : [];
+        (native.tags.length ? native.tags : metadataTags).slice(0, 5).forEach(tag => {
+            const label = String(tag || '').trim();
             if (!label) return;
             const chip = document.createElement('span');
             chip.textContent = label;
             tags.appendChild(chip);
         });
+
         const actions = document.createElement('div');
         actions.className = 'sbe-wishlist-card-actions';
         const removeButton = document.createElement('button');
@@ -353,10 +389,7 @@ export function startRuntime() {
         removeButton.addEventListener('click', event => {
             event.preventDefault();
             event.stopPropagation();
-            const nativeRemove = row && row.querySelector(
-                '.wishlist_delete, .wishlist_remove, button[onclick*="RemoveFromWishlist"], a[onclick*="RemoveFromWishlist"]'
-            );
-            if (nativeRemove) nativeRemove.click();
+            if (native.removeButton) native.removeButton.click();
             else if (typeof window.RemoveFromWishlist === 'function') window.RemoveFromWishlist(Number(appId));
         });
         actions.appendChild(removeButton);
@@ -368,7 +401,7 @@ export function startRuntime() {
     function updateWishlistGridCard(appId, row) {
         const root = document.getElementById(WISHLIST_GRID_ROOT_ID);
         if (!root) return;
-        const previous = root.querySelector(`.sbe-wishlist-card[data-app-id="${appId}"]`);
+        const previous = root.querySelector(\`.sbe-wishlist-card[data-app-id="\${appId}"]\`);
         const next = createWishlistGameCard(appId, row);
         if (previous) previous.replaceWith(next);
         else root.querySelector('.sbe-wishlist-grid')?.appendChild(next);
@@ -398,18 +431,27 @@ export function startRuntime() {
     function renderWishlistGrid() {
         if (!isWishlistPage() || !document.body || wishlistGridBusy) return;
         const rows = getWishlistRows();
-        if (!rows.length) return;
+        if (!rows.length) {
+            document.getElementById(WISHLIST_GRID_ROOT_ID)?.remove();
+            document.querySelector('[data-rfd-droppable-id="droppable"]')?.classList.remove('sbe-wishlist-native-hidden');
+            return;
+        }
         wishlistGridBusy = true;
         try {
+            const modernRows = rows.filter(row => row.matches('[data-rfd-draggable-id^="WishlistItem-"]'));
+            const droppable = modernRows.length ? modernRows[0].closest('[data-rfd-droppable-id="droppable"]') : null;
+            const anchor = droppable || rows[0];
+            const host = anchor.parentElement;
+            if (!host) return;
+
             let root = document.getElementById(WISHLIST_GRID_ROOT_ID);
             if (!root) {
                 root = document.createElement('section');
                 root.id = WISHLIST_GRID_ROOT_ID;
                 root.innerHTML = '<div class="sbe-wishlist-heading"><h2>찜 목록</h2><span class="sbe-wishlist-count"></span></div><div class="sbe-wishlist-grid"></div>';
-                const container = document.getElementById('wishlist_ctn');
-                if (!container) return;
-                container.insertBefore(root, container.firstChild);
             }
+            if (root.parentElement !== host || root.nextElementSibling !== anchor) host.insertBefore(root, anchor);
+
             const grid = root.querySelector('.sbe-wishlist-grid');
             const appRows = new Map();
             rows.forEach(row => {
@@ -417,17 +459,18 @@ export function startRuntime() {
                 if (appId) appRows.set(appId, row);
             });
             const appIds = [...appRows.keys()];
-            root.querySelector('.sbe-wishlist-count').textContent = `${appIds.length}개 게임`;
+            root.querySelector('.sbe-wishlist-count').textContent = \`\${appIds.length}개 게임\`;
             const existing = new Map(Array.from(grid.querySelectorAll('.sbe-wishlist-card')).map(card => [card.dataset.appId, card]));
             appIds.forEach(appId => {
                 const row = appRows.get(appId);
                 const current = existing.get(appId);
                 if (!current) grid.appendChild(createWishlistGameCard(appId, row));
-                else if (current.querySelector('.sbe-wishlist-card-name')?.textContent === '') updateWishlistGridCard(appId, row);
                 existing.delete(appId);
             });
             existing.forEach(card => card.remove());
-            rows.forEach(row => row.classList.add('sbe-wishlist-native-hidden'));
+
+            if (droppable) droppable.classList.add('sbe-wishlist-native-hidden');
+            else rows.forEach(row => row.classList.add('sbe-wishlist-native-hidden'));
             const token = ++wishlistGridRenderToken;
             loadWishlistMetadata(appIds, token);
         } finally {
@@ -449,13 +492,13 @@ export function startRuntime() {
         renderWishlistGrid();
         if (wishlistGridObserver) wishlistGridObserver.disconnect();
         wishlistGridObserver = new MutationObserver(records => {
-            const hasWishlistRows = records.some(record => [...record.addedNodes, ...record.removedNodes].some(node =>
-                node.nodeType === 1 && (node.matches?.('.wishlist_row') || node.querySelector?.('.wishlist_row'))
+            const selector = '[data-rfd-draggable-id^="WishlistItem-"], [data-rfd-droppable-id="droppable"], .as-note[data-appid], .wishlist_row';
+            const hasWishlistItems = records.some(record => [...record.addedNodes, ...record.removedNodes].some(node =>
+                node.nodeType === 1 && (node.matches?.(selector) || node.querySelector?.(selector))
             ));
-            if (hasWishlistRows) scheduleWishlistGridRender();
+            if (hasWishlistItems) scheduleWishlistGridRender();
         });
-        const container = document.getElementById('wishlist_ctn');
-        if (container) wishlistGridObserver.observe(container, { childList: true, subtree: true });
+        wishlistGridObserver.observe(document.body, { childList: true, subtree: true });
     }
 
     function isCrackedGamesPage() {
