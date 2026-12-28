@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { containsHangul, isValidGameName } from '../src/modules/game-name-utils.js';
+import { createBackupDataTools } from '../src/modules/backup-data.js';
 import { requestSteamJson } from '../src/modules/steam-transport.js';
 import { getPurchasePrice, getBasicInfoLists, getRawStoreTags, getReleaseTimestamp, getPlatformFlags, getReviewSummary } from '../src/modules/metadata-utils.js';
 
@@ -87,6 +88,38 @@ try {
 
 
 
+
+// Backup codec tests: legacy payloads, normalization, and custom-name preservation.
+const backupTools = createBackupDataTools({
+  addedAtProperty: '__crackedGameAddedAt',
+  customNamesProperty: '__crackedGameCustomNames',
+  now: () => 1700000000000
+});
+assert.deepEqual(backupTools.normalizeGameData({ '20': true, '3': 1, '4': false, invalid: true }), { '3': true, '20': true });
+assert.deepEqual(backupTools.normalizeBackupSnapshot({ '3': true }), {
+  games: { '3': true }, addedAt: {}, customNames: {}
+}, 'Legacy backups without metadata fields must remain readable.');
+const backupPayload = backupTools.buildBackupData({
+  '3': true, '20': true,
+  __crackedGameAddedAt: { '3': 123.9, '20': -1, '99': 999 },
+  __crackedGameCustomNames: { '3': '  Custom title  ', '20': '  ', '99': 'orphan' }
+});
+assert.deepEqual(backupPayload, {
+  '3': true, '20': true,
+  __crackedGameAddedAt: { '3': 123 },
+  __crackedGameCustomNames: { '3': 'Custom title' }
+});
+assert.deepEqual(backupTools.parseBackupData(backupPayload), {
+  games: { '3': true, '20': true },
+  addedAt: { '3': 123 },
+  customNames: { '3': 'Custom title' }
+});
+const serializedBackup = JSON.parse(backupTools.serializeGameData(backupPayload));
+assert.deepEqual(serializedBackup.customNames, { '3': 'Custom title' });
+const missingTimestamps = {};
+backupTools.fillMissingAddedAtTimestamps({ '3': true, '20': true }, missingTimestamps);
+assert.deepEqual(missingTimestamps, { '3': 1700000000000, '20': 1700000000000 });
+
 // Mutation observer integration tests with a minimal DOM/clock harness.
 import { installHighlightMutationObserver } from '../src/modules/highlight-mutation-observer.js';
 const originalNode = globalThis.Node;
@@ -132,4 +165,4 @@ try {
   else globalThis.Node = originalNode;
 }
 
-process.stdout.write('ESM unit tests passed: name validation, Hangul detection, transport success, retry, and HTTP failure.\n');
+process.stdout.write('ESM unit tests passed: name validation, Hangul detection, backup compatibility, transport retry, and DOM observer behavior.\n');
