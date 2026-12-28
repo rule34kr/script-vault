@@ -2,7 +2,7 @@
 // @name         Steam Bokdol Enhancer
 // @name:ko      스팀 복돌 인핸서
 // @namespace    https://github.com/rule34kr/script-vault
-// @version      5.29
+// @version      5.30
 // @updateURL    https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @downloadURL  https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @description     Enhances the Steam Store with interactive game highlighting and a dedicated library for managing marked games. Browse your collection with search, sorting, filters, tag selection, and franchise grouping. Retrieve game details, prices, images, release dates, platforms, developers, and review scores through the Steam Web API. Includes local and cloud backup, restore, and automatic backup support.
@@ -1347,67 +1347,6 @@
         GM_setValue(STEAM_TAG_NAME_CACHE_KEY, steamTagNameCache);
     }
 
-    function getStoreItemImageUrls(item, appId, includeLegacyFallback = false) {
-        const assets = item && item.assets && typeof item.assets === 'object' ? item.assets : {};
-        const assetFiles = STORE_ITEM_IMAGE_ASSET_KEYS
-            .map(key => assets[key])
-            .filter(value => typeof value === 'string' && value.trim());
-        const format = typeof assets.asset_url_format === 'string' ? assets.asset_url_format.trim() : '';
-        const candidates = [];
-        const add = value => {
-            if (typeof value === 'string' && /^https:\/\//i.test(value) && !candidates.includes(value)) {
-                candidates.push(value);
-            }
-        };
-
-        for (const file of assetFiles) {
-            if (/^https?:\/\//i.test(file)) {
-                add(file);
-                continue;
-            }
-            if (!format) continue;
-
-            const expanded = format
-                .replace(/\$\{FILENAME\}/g, file)
-                .replace(/\$%7BFILENAME%7D/gi, file);
-            try {
-                const resolved = new URL(expanded, STORE_IMAGE_CDN_HOSTS[0]);
-                if (resolved.protocol !== 'https:') continue;
-
-                const marker = '/store_item_assets/';
-                const markerIndex = resolved.pathname.indexOf(marker);
-                if (markerIndex >= 0) {
-                    const relativeAsset = resolved.pathname.slice(markerIndex + marker.length) + resolved.search;
-                    STORE_IMAGE_CDN_HOSTS.forEach(host => add(host + relativeAsset.replace(/^\/+/, '')));
-                } else if (resolved.hostname.endsWith('.steamstatic.com')) {
-                    add(resolved.href);
-                }
-            } catch (error) {
-                console.warn('[Cracked Games] Steam 이미지 경로 해석 실패:', appId, error);
-            }
-        }
-
-        if (includeLegacyFallback) {
-            LEGACY_IMAGE_CDN_HOSTS.forEach(host => {
-                LEGACY_IMAGE_FILES.forEach(file => add(`${host}${encodeURIComponent(appId)}/${file}`));
-            });
-        }
-        return candidates;
-    }
-
-    function hasStoreImageAssets(item) {
-        const assets = item && item.assets && typeof item.assets === 'object' ? item.assets : null;
-        if (!assets) return false;
-        const hasFile = STORE_ITEM_IMAGE_ASSET_KEYS.some(key =>
-            typeof assets[key] === 'string' && assets[key].trim()
-        );
-        const hasFormat = typeof assets.asset_url_format === 'string' && assets.asset_url_format.trim();
-        const hasAbsoluteFile = STORE_ITEM_IMAGE_ASSET_KEYS.some(key =>
-            typeof assets[key] === 'string' && /^https?:\/\//i.test(assets[key])
-        );
-        return hasFile && (hasFormat || hasAbsoluteFile);
-    }
-
     function getPurchasePrice(item) {
         const purchase = item && (item.best_purchase_option ||
             (Array.isArray(item.purchase_options) && item.purchase_options[0]) || null);
@@ -1692,6 +1631,123 @@
         return updated;
     }
 
+    function updateGamePrice(priceLine, metadata) {
+        const data = metadata || {};
+        const price = priceLine.querySelector('.cracked-game-price');
+        const original = priceLine.querySelector('.cracked-game-original-price');
+        price.classList.remove('discounted', 'unknown');
+        original.textContent = '';
+        original.style.display = 'none';
+        if (data.is_free) {
+            price.textContent = '무료';
+            return;
+        }
+        if (typeof data.final_formatted === 'string' && data.final_formatted.trim()) {
+            price.textContent = data.final_formatted.trim();
+            if (Number(data.discount_percent) > 0 && data.initial_formatted) {
+                price.classList.add('discounted');
+                original.textContent = data.initial_formatted;
+                original.style.display = 'inline';
+            }
+            return;
+        }
+        price.textContent = getSteamApiKey() ? '가격 정보 없음' : 'API 키 필요';
+        price.classList.add('unknown');
+    }
+
+    function persistCrackedViewSettings() {
+        GM_setValue(CRACKED_VIEW_SETTINGS_KEY, {
+            query: crackedViewState.query,
+            sort: crackedViewState.sort,
+            sortVersion: 2,
+            price: crackedViewState.price,
+            genre: crackedViewState.genre,
+            franchise: crackedViewState.franchise,
+            developer: crackedViewState.developer,
+            platform: crackedViewState.platform,
+            selectedTags: crackedViewState.selectedTags.slice(0, 20),
+            groupByFranchise: !!crackedViewState.groupByFranchise,
+            showAllTags: !!crackedViewState.showAllTags
+        });
+    }
+
+    function createToolbarSelect(className, defaultLabel, options) {
+        const select = document.createElement('select');
+        select.className = `cracked-filter-select ${className}`;
+        const defaultOption = document.createElement('option');
+        defaultOption.value = 'all';
+        defaultOption.textContent = defaultLabel;
+        select.appendChild(defaultOption);
+        (options || []).forEach(option => {
+            const element = document.createElement('option');
+            element.value = option.value;
+            element.textContent = option.label;
+            select.appendChild(element);
+        });
+        return select;
+    }
+
+    function getStoreItemImageUrls(item, appId, includeLegacyFallback = false) {
+        const assets = item && item.assets && typeof item.assets === 'object' ? item.assets : {};
+        const assetFiles = STORE_ITEM_IMAGE_ASSET_KEYS
+            .map(key => assets[key])
+            .filter(value => typeof value === 'string' && value.trim());
+        const format = typeof assets.asset_url_format === 'string' ? assets.asset_url_format.trim() : '';
+        const candidates = [];
+        const add = value => {
+            if (typeof value === 'string' && /^https:\/\//i.test(value) && !candidates.includes(value)) {
+                candidates.push(value);
+            }
+        };
+
+        for (const file of assetFiles) {
+            if (/^https?:\/\//i.test(file)) {
+                add(file);
+                continue;
+            }
+            if (!format) continue;
+
+            const expanded = format
+                .replace(/\$\{FILENAME\}/g, file)
+                .replace(/\$%7BFILENAME%7D/gi, file);
+            try {
+                const resolved = new URL(expanded, STORE_IMAGE_CDN_HOSTS[0]);
+                if (resolved.protocol !== 'https:') continue;
+
+                const marker = '/store_item_assets/';
+                const markerIndex = resolved.pathname.indexOf(marker);
+                if (markerIndex >= 0) {
+                    const relativeAsset = resolved.pathname.slice(markerIndex + marker.length) + resolved.search;
+                    STORE_IMAGE_CDN_HOSTS.forEach(host => add(host + relativeAsset.replace(/^\/+/, '')));
+                } else if (resolved.hostname.endsWith('.steamstatic.com')) {
+                    add(resolved.href);
+                }
+            } catch (error) {
+                console.warn('[Cracked Games] Steam 이미지 경로 해석 실패:', appId, error);
+            }
+        }
+
+        if (includeLegacyFallback) {
+            LEGACY_IMAGE_CDN_HOSTS.forEach(host => {
+                LEGACY_IMAGE_FILES.forEach(file => add(`${host}${encodeURIComponent(appId)}/${file}`));
+            });
+        }
+        return candidates;
+    }
+
+    function hasStoreImageAssets(item) {
+        const assets = item && item.assets && typeof item.assets === 'object' ? item.assets : null;
+        if (!assets) return false;
+        const hasFile = STORE_ITEM_IMAGE_ASSET_KEYS.some(key =>
+            typeof assets[key] === 'string' && assets[key].trim()
+        );
+        const hasFormat = typeof assets.asset_url_format === 'string' && assets.asset_url_format.trim();
+        const hasAbsoluteFile = STORE_ITEM_IMAGE_ASSET_KEYS.some(key =>
+            typeof assets[key] === 'string' && /^https?:\/\//i.test(assets[key])
+        );
+        return hasFile && (hasFormat || hasAbsoluteFile);
+    }
+
     function getGameImageCandidates(appId, metadata) {
         const candidates = [];
         const add = value => {
@@ -1873,62 +1929,6 @@
         fallback.style.display = 'flex';
         crackedImageLoadQueue.push(state);
         pumpCrackedImageLoadQueue();
-    }
-
-    function updateGamePrice(priceLine, metadata) {
-        const data = metadata || {};
-        const price = priceLine.querySelector('.cracked-game-price');
-        const original = priceLine.querySelector('.cracked-game-original-price');
-        price.classList.remove('discounted', 'unknown');
-        original.textContent = '';
-        original.style.display = 'none';
-        if (data.is_free) {
-            price.textContent = '무료';
-            return;
-        }
-        if (typeof data.final_formatted === 'string' && data.final_formatted.trim()) {
-            price.textContent = data.final_formatted.trim();
-            if (Number(data.discount_percent) > 0 && data.initial_formatted) {
-                price.classList.add('discounted');
-                original.textContent = data.initial_formatted;
-                original.style.display = 'inline';
-            }
-            return;
-        }
-        price.textContent = getSteamApiKey() ? '가격 정보 없음' : 'API 키 필요';
-        price.classList.add('unknown');
-    }
-
-    function persistCrackedViewSettings() {
-        GM_setValue(CRACKED_VIEW_SETTINGS_KEY, {
-            query: crackedViewState.query,
-            sort: crackedViewState.sort,
-            sortVersion: 2,
-            price: crackedViewState.price,
-            genre: crackedViewState.genre,
-            franchise: crackedViewState.franchise,
-            developer: crackedViewState.developer,
-            platform: crackedViewState.platform,
-            selectedTags: crackedViewState.selectedTags.slice(0, 20),
-            groupByFranchise: !!crackedViewState.groupByFranchise,
-            showAllTags: !!crackedViewState.showAllTags
-        });
-    }
-
-    function createToolbarSelect(className, defaultLabel, options) {
-        const select = document.createElement('select');
-        select.className = `cracked-filter-select ${className}`;
-        const defaultOption = document.createElement('option');
-        defaultOption.value = 'all';
-        defaultOption.textContent = defaultLabel;
-        select.appendChild(defaultOption);
-        (options || []).forEach(option => {
-            const element = document.createElement('option');
-            element.value = option.value;
-            element.textContent = option.label;
-            select.appendChild(element);
-        });
-        return select;
     }
 
     function getCrackedGameMetadata(appId) {
