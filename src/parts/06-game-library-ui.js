@@ -35,7 +35,7 @@
         if (dateElement.querySelector('input')) return;
         const input = document.createElement('input');
         input.type = 'text';
-        input.value = formatCrackedAddedDate(gameAddedAt[appId]).replace(/\D/g, '');
+        input.value = GameLibrary.formatCrackedAddedDate(gameAddedAt[appId]).replace(/\D/g, '');
         input.placeholder = 'YYYYMMDD';
         input.setAttribute('aria-label', '복돌일 편집');
         input.style.cssText = 'width:100%;box-sizing:border-box;font:inherit;color:inherit;background:transparent;border:none;outline:none;box-shadow:none;padding:2px 4px;';
@@ -55,13 +55,13 @@
                 if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return;
                 gameAddedAt[appId] = date.getTime();
                 persistGameAddedAt();
-                dateElement.textContent = formatCrackedAddedDate(gameAddedAt[appId]);
+                dateElement.textContent = GameLibrary.formatCrackedAddedDate(gameAddedAt[appId]);
                 if (crackedViewState.sort === 'added-desc' || crackedViewState.sort === 'added-asc') {
-                    applyCrackedGameViewState(getMarkedAppIds());
+                    GameLibrary.applyCrackedGameViewState(getMarkedAppIds());
                 }
             } else if (event.key === 'Escape') {
                 event.preventDefault();
-                dateElement.textContent = formatCrackedAddedDate(gameAddedAt[appId]);
+                dateElement.textContent = GameLibrary.formatCrackedAddedDate(gameAddedAt[appId]);
             }
         });
     }
@@ -90,7 +90,7 @@
         fallback.className = 'cracked-game-image-fallback';
         fallback.textContent = 'Steam 메타데이터 불러오는 중...';
         imageWrap.append(fallback, image);
-        setGameCardImage(image, fallback, appId, data);
+        ImageLoader.setGameCardImage(image, fallback, appId, data);
         imageLink.appendChild(imageWrap);
 
         const info = document.createElement('div');
@@ -116,7 +116,7 @@
 
         const actions = document.createElement('div');
         actions.className = 'cracked-game-actions';
-        const status = createGameStatusButton(
+        const status = GameLibrary.createGameStatusButton(
             appId,
             'btnv6_blue_hoverfade btn_medium btn_buy_custom cracked-game-status-button',
             true
@@ -124,7 +124,7 @@
         actions.appendChild(status.button);
 
         const addedDate = document.createElement('div');
-        addedDate.textContent = formatCrackedAddedDate(gameAddedAt[String(appId)]);
+        addedDate.textContent = GameLibrary.formatCrackedAddedDate(gameAddedAt[String(appId)]);
         addedDate.style.cssText = 'padding:5px 0 6px;color:#8fa6b8;font-size:10px;line-height:1.2;cursor:context-menu;';
         addedDate.addEventListener('contextmenu', event => {
             event.preventDefault();
@@ -144,7 +144,7 @@
         document.body.classList.add('cracked-games-view');
         const page = ensureCrackedGamesPageElement();
         // 새 DOM을 만들기 전에 기존 카드의 이미지 요청과 타이머를 먼저 정리합니다.
-        cancelCrackedPageImageLoads(page);
+        ImageLoader.cancelCrackedPageImageLoads(page);
         updateCrackedGamesPageOffset();
         const renderToken = ++crackedPageRenderToken;
         const appIds = getMarkedAppIds();
@@ -189,7 +189,7 @@
             empty.append(emptyTitle, emptyText);
             inner.appendChild(empty);
         } else {
-            inner.appendChild(createCrackedGamesToolbar(appIds));
+            inner.appendChild(GameLibrary.createCrackedGamesToolbar(appIds));
             const results = document.createElement('div');
             results.className = 'cracked-games-results';
             const grid = document.createElement('div');
@@ -205,9 +205,9 @@
 
         page.replaceChildren(inner);
         if (appIds.length) {
-            refreshCrackedGamesControls(appIds);
-            applyCrackedGameViewState(appIds);
-            loadMissingGameMetadata(appIds, renderToken);
+            GameLibrary.refreshCrackedGamesControls(appIds);
+            GameLibrary.applyCrackedGameViewState(appIds);
+            GameLibrary.loadMissingGameMetadata(appIds, renderToken);
         }
     }
 
@@ -216,7 +216,7 @@
         if (page) {
             // 모음 페이지를 벗어나는 경우 대기 중인 정돌 전환을 실제 체크 해제로 확정합니다.
             commitPendingUnmarks();
-            cancelCrackedPageImageLoads(page);
+            ImageLoader.cancelCrackedPageImageLoads(page);
             page.remove();
         }
         document.body.classList.remove('cracked-games-view');
@@ -283,7 +283,7 @@
             const appId = window.location.pathname.split('/')[2];
             const queueBtn = document.querySelector('a.btnv6_blue_hoverfade.btn_medium.right.responsive_hidden');
             if (queueBtn && !document.getElementById('manual_buy_btn')) {
-                const status = createGameStatusButton(
+                const status = GameLibrary.createGameStatusButton(
                     appId,
                     'btnv6_blue_hoverfade btn_medium responsive_hidden btn_buy_custom'
                 );
