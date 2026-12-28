@@ -30,4 +30,4 @@ assert.equal((source.match(/GM_xmlhttpRequest\(\{/g) || []).length, 1, 'Steam AP
 assert.ok(source.includes('__crackedGameAddedAt') && source.includes('__crackedGameCustomNames'), 'Legacy backup payload fields must remain supported.');
 assert.ok(source.includes('customNames: snapshot.customNames'), 'Serialized backups must retain custom game names.');
 
-process.stdout.write('Static checks passed: source bundle, metadata, storage migration, API transport, and backup compatibility.\\n');
+process.stdout.write('Static checks passed: source bundle, metadata, storage migration, API transport, and backup compatibility.\n');
