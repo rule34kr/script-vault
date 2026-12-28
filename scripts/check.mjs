@@ -29,5 +29,8 @@ assert.ok(source.includes('const BackupManager = Object.freeze({'), 'Backup oper
 assert.equal((source.match(/GM_xmlhttpRequest\(\{/g) || []).length, 1, 'Steam API transport should be centralized.');
 assert.ok(source.includes('__crackedGameAddedAt') && source.includes('__crackedGameCustomNames'), 'Legacy backup payload fields must remain supported.');
 assert.ok(source.includes('customNames: snapshot.customNames'), 'Serialized backups must retain custom game names.');
+assert.ok(source.includes('const crackedGameSearchTextCache = new Map()'), 'Normalized game search text must be cached.');
+assert.ok(source.includes('function collectAffectedGameRows(records)'), 'Mutation observer must collect affected game rows.');
+assert.ok(source.includes('scheduleApplyHighlights(collectAffectedGameRows(records))'), 'Mutation observer must schedule targeted row updates.');
 
 process.stdout.write('Static checks passed: source bundle, metadata, storage migration, API transport, and backup compatibility.\n');
