@@ -11,7 +11,7 @@ jobs:
   build-and-check:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
     steps:
       # This repository uses Git's SHA-256 object format. Downloading the
       # GitHub source archive avoids initializing a SHA-1 checkout repository.
@@ -43,9 +43,7 @@ jobs:
       - name: Build userscript
         working-directory: ${{ runner.temp }}/source
         run: |
-          cp scripts/steam-bokdol-enhancer.user.js "${RUNNER_TEMP}/distribution-before-build.js"
           npm run build
-          cmp "${RUNNER_TEMP}/distribution-before-build.js" scripts/steam-bokdol-enhancer.user.js
       - name: Check JavaScript syntax
         working-directory: ${{ runner.temp }}/source
         run: |
@@ -56,3 +54,9 @@ jobs:
       - name: Run static and unit regression checks
         working-directory: ${{ runner.temp }}/source
         run: npm test
+      - name: Publish generated userscript
+        if: github.event_name == 'push'
+        working-directory: ${{ runner.temp }}/source
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/publish-build.mjs
