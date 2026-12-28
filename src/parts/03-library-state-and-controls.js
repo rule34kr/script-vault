@@ -1,4 +1,3 @@
-/* Library filtering, sorting, view state, and controls — ordered source fragment; shared IIFE scope is intentional. */
     function getStoreItemImageUrls(item, appId, includeLegacyFallback = false) {
         const assets = item && item.assets && typeof item.assets === 'object' ? item.assets : {};
         const assetFiles = STORE_ITEM_IMAGE_ASSET_KEYS
