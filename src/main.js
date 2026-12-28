@@ -4,3 +4,4 @@ import { getPurchasePrice, readNamedMetadataList, getBasicInfoLists, getRawStore
 import { startRuntime } from './modules/runtime.js';
 import { installHighlightMutationObserver } from './modules/highlight-mutation-observer.js';
 import { installStyles } from './modules/styles.js';
+import { createBackupDataTools } from './modules/backup-data.js';
