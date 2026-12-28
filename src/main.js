@@ -6,3 +6,4 @@ import { installHighlightMutationObserver } from './modules/highlight-mutation-o
 import { installStyles } from './modules/styles.js';
 import { createBackupDataTools } from './modules/backup-data.js';
 import { createMetadataRecordTools } from './modules/metadata-record.js';
+import { createGameLibraryQueryTools } from './modules/game-library-query.js';
