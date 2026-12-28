@@ -291,7 +291,7 @@ export function startRuntime() {
 
         const request = (async () => {
             let metadata = gameMetadataCache[id] || {};
-            if (!metadata.microtrailer_url && getSteamApiKey()) {
+            if (!metadata.microtrailer_url) {
                 await fetchMetadataBatch([id]);
                 metadata = gameMetadataCache[id] || {};
             }
@@ -506,7 +506,6 @@ export function startRuntime() {
     }
 
     async function loadWishlistMetadata(appIds, renderToken) {
-        if (!getSteamApiKey()) return;
         const missing = appIds.filter(appId => !isMetadataFresh(gameMetadataCache[appId]));
         for (let index = 0; index < missing.length; index += STEAM_METADATA_BATCH_SIZE) {
             if (!isWishlistPage() || renderToken !== wishlistGridRenderToken) return;
@@ -680,7 +679,6 @@ export function startRuntime() {
 
     function steamWebApiRequest(appIds, language, retryCount = 2) {
         const apiKey = getSteamApiKey();
-        if (!apiKey) return Promise.reject(new Error('Steam Web API 키가 설정되지 않았습니다. 설정 패널에서 입력하세요.'));
 
         const payload = {
             ids: appIds.map(appId => ({ appid: Number(appId) })),
@@ -698,8 +696,8 @@ export function startRuntime() {
             }
         };
         const url = 'https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?' +
-            'key=' + encodeURIComponent(apiKey) +
-            '&format=json&input_json=' + encodeURIComponent(JSON.stringify(payload));
+            (apiKey ? 'key=' + encodeURIComponent(apiKey) + '&' : '') +
+            'format=json&input_json=' + encodeURIComponent(JSON.stringify(payload));
 
         return requestSteamJson({
             url,
