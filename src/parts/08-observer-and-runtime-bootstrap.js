@@ -28,12 +28,41 @@
         });
     }
 
+    const pendingHighlightRows = new Set();
     let highlightApplyTimer = null;
-    function scheduleApplyHighlights() {
+
+    function collectAffectedGameRows(records) {
+        const rows = new Set();
+        const selector = 'a[data-ds-appid], div[data-ds-appid], .search_result_row, .tab_item';
+        const addNode = node => {
+            if (!node || node.nodeType !== Node.ELEMENT_NODE) return;
+            const ownRow = node.matches(selector) ? node : node.closest(selector);
+            if (ownRow) rows.add(ownRow);
+            node.querySelectorAll(selector).forEach(row => rows.add(row));
+        };
+
+        records.forEach(record => {
+            const target = record.target.nodeType === Node.ELEMENT_NODE
+                ? record.target
+                : record.target.parentElement;
+            addNode(target);
+            record.addedNodes.forEach(addNode);
+        });
+        return rows;
+    }
+
+    function scheduleApplyHighlights(candidateRows = null) {
+        if (candidateRows === null) {
+            pendingHighlightRows.clear();
+        } else {
+            candidateRows.forEach(row => pendingHighlightRows.add(row));
+        }
         if (highlightApplyTimer !== null) window.clearTimeout(highlightApplyTimer);
         highlightApplyTimer = window.setTimeout(() => {
             highlightApplyTimer = null;
-            applyHighlights();
+            const rows = [...pendingHighlightRows].filter(row => row.isConnected);
+            pendingHighlightRows.clear();
+            applyHighlights(rows);
         }, HIGHLIGHT_APPLY_DEBOUNCE_MS);
     }
 
@@ -48,7 +77,8 @@
     window.addEventListener('resize', updateCrackedGamesPageOffset);
 
     const observer = new MutationObserver(records => {
-        if (shouldApplyHighlightsForMutations(records)) scheduleApplyHighlights();
+        if (!shouldApplyHighlightsForMutations(records)) return;
+        scheduleApplyHighlights(collectAffectedGameRows(records));
     });
     observer.observe(document.body, { childList: true, subtree: true });
 
