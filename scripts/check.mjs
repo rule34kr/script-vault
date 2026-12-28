@@ -11,7 +11,7 @@ const distribution = readFileSync(resolve(root, 'scripts/steam-bokdol-enhancer.u
 assert.equal(source, distribution, 'Built userscript must match the complete ESM source graph.');
 assert.ok(source.includes('function installStyles(GM_addStyle)'), 'Styles must be isolated in their own ESM module.');
 assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
-assert.match(source, /^\/\/ @version\s+5.34\s*$/m, 'Expected release version 5.34.');
+assert.match(source, /^\/\/ @version\s+5.35\s*$/m, 'Expected release version 5.35.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
 assert.ok(source.includes('startRuntime();'), 'The bundled ESM runtime must be started.');
 assert.equal((source.match(/GM_xmlhttpRequest\(\{/g) || []).length, 1, 'Steam API transport should be centralized.');
@@ -20,7 +20,8 @@ assert.ok(source.includes('__crackedGameAddedAt') && source.includes('__crackedG
 assert.ok(source.includes('customNames: snapshot.customNames'), 'Serialized backups must retain custom game names.');
 assert.ok(source.includes('createBackupDataTools({'), 'Runtime must use the isolated backup codec module.');
 assert.ok(source.includes('createMetadataRecordTools({'), 'Runtime must use the isolated metadata record module.');
-assert.ok(source.includes('const crackedGameSearchTextCache = new Map()'), 'Normalized game search text must be cached.');
+assert.ok(source.includes('createGameLibraryQueryTools({'), 'Runtime must use the isolated game-library query module.');
+assert.ok(source.includes('const searchTextCache = new Map()'), 'Normalized game search text must be cached inside the query module.');
 assert.ok(source.includes('installHighlightMutationObserver({'), 'Runtime must install the isolated mutation observer.');
 assert.ok(source.includes('collectAffectedGameRows(records)'), 'Mutation observer must collect affected game rows.');
 assert.ok(source.includes('scheduleApplyHighlights(collectAffectedGameRows(records))'), 'Mutation observer must schedule targeted row updates.');
@@ -30,7 +31,7 @@ assert.ok(source.includes('const BackupManager = Object.freeze({'), 'Backup API 
 assert.ok(source.includes("const fullScanRequired = !rows.length && document.body.classList.contains('app_details_page')"), 'App detail pages must retain the purchase-button recovery scan.');
 
 const entry = readFileSync(resolve(root, 'src/main.js'), 'utf8');
-for (const moduleName of ['steam-transport', 'game-name-utils', 'metadata-utils', 'highlight-mutation-observer', 'styles', 'backup-data', 'metadata-record', 'runtime']) {
+for (const moduleName of ['steam-transport', 'game-name-utils', 'metadata-utils', 'highlight-mutation-observer', 'styles', 'backup-data', 'metadata-record', 'game-library-query', 'runtime']) {
   assert.ok(entry.includes('./modules/' + moduleName + '.js'), 'Missing ESM import: ' + moduleName);
 }
 const runtime = readFileSync(resolve(root, 'src/modules/runtime.js'), 'utf8');
