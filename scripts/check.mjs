@@ -8,12 +8,13 @@ const parts = [
   'src/parts/00-userscript-and-styles.js',
   'src/parts/01-state-and-storage.js',
   'src/parts/02-shared-helpers-and-steam-api.js',
-  'src/parts/03-metadata-and-image-loader.js',
-  'src/parts/04-library-state-and-controls.js',
-  'src/parts/05-library-rendering-and-highlighting.js',
-  'src/parts/06-backup-manager.js',
-  'src/parts/07-settings-ui.js',
-  'src/parts/08-observer-and-runtime-bootstrap.js',
+  'src/parts/03-metadata.js',
+  'src/parts/04-image-loader.js',
+  'src/parts/05-game-library.js',
+  'src/parts/06-game-library-ui.js',
+  'src/parts/07-backup-manager.js',
+  'src/parts/08-settings-ui.js',
+  'src/parts/09-observer-and-runtime-bootstrap.js'
 ];
 
 const source = parts.map(path => readFileSync(resolve(root, path), 'utf8')).join('');
@@ -21,7 +22,7 @@ const distribution = readFileSync(resolve(root, 'scripts/steam-bokdol-enhancer.u
 
 assert.equal(source, distribution, 'Built userscript must match the ordered source fragments exactly.');
 assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
-assert.match(source, /^\/\/ @version\s+5\.29\s*$/m, 'Expected release version 5.28.');
+assert.match(source, /^\/\/ @version\s+5\.30\s*$/m, 'Expected release version 5.30.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
 assert.ok(source.includes("CUSTOM_GAME_NAMES_STORAGE_KEY = 'crackedGameCustomNames'"), 'Custom game names must use independent storage.');
 assert.ok(source.includes("if (!/^\\d+$/.test(String(appId))"), 'Legacy custom-name migration must validate numeric App IDs.');
