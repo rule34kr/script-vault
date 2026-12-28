@@ -58,6 +58,41 @@ export function createMetadataRecordTools({
         const releaseTimestamp = getReleaseTimestamp(items);
         const platforms = getPlatformFlags(items);
         const reviews = getReviewSummary(items);
+        const trailerSource = items.map(item => item && item.trailers).find(value => value);
+        const microtrailerUrl = (() => {
+            const candidates = [];
+            const visit = value => {
+                if (typeof value === 'string') {
+                    if (/microtrailer\.(?:webm|mp4)(?:[?#]|$)/i.test(value)) candidates.push(value);
+                    return;
+                }
+                if (Array.isArray(value)) {
+                    value.forEach(visit);
+                    return;
+                }
+                if (value && typeof value === 'object') {
+                    Object.values(value).forEach(visit);
+                }
+            };
+            visit(trailerSource);
+            const selected = candidates.find(value => /microtrailer\.webm(?:[?#]|$)/i.test(value)) || candidates[0] || '';
+            if (!selected) return '';
+            try {
+                const url = /^https?:\/\//i.test(selected)
+                    ? new URL(selected)
+                    : new URL(selected.replace(/^\/+/, '').replace(/^store_trailers\//i, ''), 'https://video.fastly.steamstatic.com/store_trailers/');
+                url.hostname = 'video.fastly.steamstatic.com';
+                url.pathname = url.pathname
+                    .replace(/\/store_trailers\/steam\/apps\//i, '/store_trailers/')
+                    .replace(/\/store_trailers\//i, '/store_trailers/')
+                    .replace(/\/microtrailer\.(?:webm|mp4)$/i, match => match.toLowerCase());
+                url.search = '';
+                url.hash = '';
+                return url.href;
+            } catch (error) {
+                return '';
+            }
+        })();
         const record = {
             cacheVersion,
             cachedAt: now(),
@@ -84,7 +119,8 @@ export function createMetadataRecordTools({
             release_timestamp: releaseTimestamp,
             platforms,
             review_percent_positive: reviews.percentPositive,
-            review_count: reviews.reviewCount
+            review_count: reviews.reviewCount,
+            microtrailer_url: microtrailerUrl || cached.microtrailer_url || ''
         };
         record.genres = deriveGenreNames(record.tags, explicitGenres);
         if (!items.length || (!record.name && !record.header_image && !record.final_formatted && !record.is_free)) return null;
