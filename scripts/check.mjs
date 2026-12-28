@@ -30,6 +30,10 @@ assert.ok(source.includes('const GameLibrary = Object.freeze({'), 'Game-library 
 assert.ok(source.includes('const BackupManager = Object.freeze({'), 'Backup API must remain available.');
 assert.ok(source.includes('createPayload: data => buildBackupData(data, gameAddedAt)'), 'Backup payloads must include separately stored game-added timestamps.');
 assert.ok(source.includes("const fullScanRequired = !rows.length && document.body.classList.contains('app_details_page')"), 'App detail pages must retain the purchase-button recovery scan.');
+assert.ok(source.includes('[data-rfd-draggable-id^="WishlistItem-"]'), 'Wishlist cards must support the current Steam draggable item structure.');
+assert.ok(source.includes('.as-note[data-appid]'), 'Wishlist app IDs must be read from the current Steam note element.');
+assert.ok(source.includes('[data-rfd-droppable-id="droppable"]'), 'Wishlist grid must replace the current Steam droppable list.');
+assert.ok(source.includes("button.textContent.trim() === '삭제'"), 'Wishlist removal must use Steam\'s native delete button.');
 
 const entry = readFileSync(resolve(root, 'src/main.js'), 'utf8');
 for (const moduleName of ['steam-transport', 'game-name-utils', 'metadata-utils', 'highlight-mutation-observer', 'styles', 'backup-data', 'metadata-record', 'game-library-query', 'runtime']) {
