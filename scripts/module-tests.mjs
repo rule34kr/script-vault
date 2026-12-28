@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { containsHangul, isValidGameName } from '../src/modules/game-name-utils.js';
+import { createMetadataRecordTools } from '../src/modules/metadata-record.js';
 import { createBackupDataTools } from '../src/modules/backup-data.js';
 import { requestSteamJson } from '../src/modules/steam-transport.js';
 import { getPurchasePrice, getBasicInfoLists, getRawStoreTags, getReleaseTimestamp, getPlatformFlags, getReviewSummary } from '../src/modules/metadata-utils.js';
@@ -89,6 +90,38 @@ try {
 
 
 
+
+// StoreBrowse metadata record tests with injected pure helpers.
+const metadataTools = createMetadataRecordTools({
+  cacheVersion: 5,
+  genreTagAliases: [{ label: 'Action', aliases: ['action'] }],
+  isValidGameName: (name, appId) => typeof name === 'string' && !!name.trim() && name.trim() !== String(appId),
+  containsHangul: value => /[\\uAC00-\\uD7A3]/.test(String(value || '')),
+  readNamedMetadataList: values => Array.isArray(values) ? values.map(value => typeof value === 'string' ? value : value?.name).filter(Boolean) : [],
+  imageLoader: { getStoreItemImageUrls: item => item?.image ? [item.image] : [] },
+  getPurchasePrice: () => ({ isFree: false, finalFormatted: '₩1,000', originalFormatted: '', finalPriceCents: 1000, originalPriceCents: 1000, discountPercent: 0 }),
+  getBasicInfoLists: (items, key) => items.flatMap(item => item[key] || []),
+  getRawStoreTags: items => items.flatMap(item => item.tags || []),
+  getReleaseTimestamp: () => 123,
+  getPlatformFlags: () => ({ windows: true, mac: false, linux: false }),
+  getReviewSummary: () => ({ percentPositive: 90, reviewCount: 10 }),
+  now: () => 1700000000000
+});
+const koreanStoreItem = { appid: 10, success: 1, name: '한글 게임', image: 'image-a', tags: [{ tagid: 1, weight: 5 }], developers: ['Studio'] };
+const englishStoreItem = { appid: 10, success: 1, name: 'English Game', image: 'image-b' };
+assert.equal(metadataTools.hasValidKoreanMetadataName(koreanStoreItem, 10), true);
+assert.equal(metadataTools.hasValidKoreanMetadataName(englishStoreItem, 10), false);
+assert.equal(metadataTools.indexStoreItemsByAppId([koreanStoreItem]).get('10'), koreanStoreItem);
+const metadataRecord = metadataTools.buildMetadataRecord(10, koreanStoreItem, englishStoreItem);
+assert.equal(metadataRecord.name, '한글 게임');
+assert.equal(metadataRecord.header_image, 'image-a');
+assert.deepEqual(metadataRecord.header_image_candidates, ['image-a', 'image-b']);
+assert.equal(metadataRecord.cachedAt, 1700000000000);
+metadataTools.applyLocalizedTagNames(metadataRecord, { '1': { name: '액션', englishName: 'Action' } });
+assert.equal(metadataRecord.tags[0].name, '액션');
+assert.deepEqual(metadataRecord.genres, ['Action']);
+assert.equal(metadataTools.buildMetadataRecord(10, { appid: 10, success: 0 }, null), null);
+
 // Backup codec tests: legacy payloads, normalization, and custom-name preservation.
 const backupTools = createBackupDataTools({
   addedAtProperty: '__crackedGameAddedAt',
@@ -165,4 +198,4 @@ try {
   else globalThis.Node = originalNode;
 }
 
-process.stdout.write('ESM unit tests passed: name validation, Hangul detection, backup compatibility, transport retry, and DOM observer behavior.\n');
+process.stdout.write('ESM unit tests passed: name validation, Hangul detection, metadata parsing, backup compatibility, transport retry, and DOM observer behavior.\n');
