@@ -2,7 +2,7 @@
 // @name         Steam Bokdol Enhancer
 // @name:ko      스팀 복돌 인핸서
 // @namespace    https://github.com/rule34kr/script-vault
-// @version      5.26
+// @version      5.27
 // @updateURL    https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @downloadURL  https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @description     Enhances the Steam Store with interactive game highlighting and a dedicated library for managing marked games. Browse your collection with search, sorting, filters, tag selection, and franchise grouping. Retrieve game details, prices, images, release dates, platforms, developers, and review scores through the Steam Web API. Includes local and cloud backup, restore, and automatic backup support.
@@ -945,6 +945,7 @@
     let crackedPageRenderToken = 0;
     const STEAM_API_KEY_STORAGE_KEY = 'steamWebApiKey';
     const STEAM_METADATA_CACHE_KEY = 'steamBrowseMetadataCache';
+    const CUSTOM_GAME_NAMES_STORAGE_KEY = 'crackedGameCustomNames';
     const STEAM_METADATA_CACHE_VERSION = 5;
     const STEAM_METADATA_CACHE_TTL = 6 * 60 * 60 * 1000;
     const STEAM_METADATA_BATCH_SIZE = 20;
@@ -992,6 +993,47 @@
     if (!gameMetadataCache || typeof gameMetadataCache !== 'object' || Array.isArray(gameMetadataCache)) {
         gameMetadataCache = {};
     }
+
+    // 사용자 지정 게임명은 API 메타데이터 캐시와 분리해 보관합니다.
+    let customGameNames = GM_getValue(CUSTOM_GAME_NAMES_STORAGE_KEY, {});
+    if (!customGameNames || typeof customGameNames !== 'object' || Array.isArray(customGameNames)) {
+        customGameNames = {};
+    }
+    let customGameNamesChanged = false;
+    Object.keys(customGameNames).forEach(appId => {
+        const name = customGameNames[appId];
+        if (!/^\\d+$/.test(String(appId)) || typeof name !== 'string' || !name.trim()) {
+            delete customGameNames[appId];
+            customGameNamesChanged = true;
+        } else if (name !== name.trim()) {
+            customGameNames[appId] = name.trim();
+            customGameNamesChanged = true;
+        }
+    });
+
+    // v5.26 이하에서 메타데이터 캐시에 저장했던 사용자 지정 게임명을 한 번만 이전합니다.
+    Object.keys(gameMetadataCache).forEach(appId => {
+        const metadata = gameMetadataCache[appId];
+        if (!metadata || typeof metadata !== 'object' || !Object.prototype.hasOwnProperty.call(metadata, 'customName')) return;
+        if (!Object.prototype.hasOwnProperty.call(customGameNames, appId) &&
+            typeof metadata.customName === 'string' && metadata.customName.trim()) {
+            customGameNames[appId] = metadata.customName.trim();
+            customGameNamesChanged = true;
+        }
+        const nextMetadata = { ...metadata };
+        delete nextMetadata.customName;
+        gameMetadataCache[appId] = nextMetadata;
+        customGameNamesChanged = true;
+    });
+    if (customGameNamesChanged) {
+        GM_setValue(CUSTOM_GAME_NAMES_STORAGE_KEY, customGameNames);
+        GM_setValue(STEAM_METADATA_CACHE_KEY, gameMetadataCache);
+    }
+
+    function persistCustomGameNames() {
+        GM_setValue(CUSTOM_GAME_NAMES_STORAGE_KEY, customGameNames);
+    }
+
     let steamMetadataStatus = '';
     let steamTagNameCache = GM_getValue(STEAM_TAG_NAME_CACHE_KEY, {});
     if (!steamTagNameCache || typeof steamTagNameCache !== 'object' || Array.isArray(steamTagNameCache)) {
@@ -1117,9 +1159,10 @@
         return typeof value === 'string' && /[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(value);
     }
 
-    function getSafeGameName(metadata, appId) {
+    function getSafeGameName(metadata, appId, includeCustomName = true) {
         if (!metadata || typeof metadata !== 'object') return '';
-        if (isValidGameName(metadata.customName, appId)) return metadata.customName.trim();
+        const customName = customGameNames[String(appId)];
+        if (includeCustomName && isValidGameName(customName, appId)) return customName.trim();
         if (isValidGameName(metadata.nameKo, appId) && containsHangul(metadata.nameKo)) return metadata.nameKo.trim();
         if (isValidGameName(metadata.nameEn, appId)) return metadata.nameEn.trim();
         if (isValidGameName(metadata.defaultName, appId)) return metadata.defaultName.trim();
@@ -1539,7 +1582,6 @@
         const record = {
             cacheVersion: STEAM_METADATA_CACHE_VERSION,
             cachedAt: Date.now(),
-            customName: cached.customName || '',
             name: selectedName,
             nameKo: koName,
             nameEn: enName,
@@ -2471,10 +2513,10 @@
     function editCrackedGameName(appId, nameElement) {
         if (nameElement.querySelector('input')) return;
         const metadata = gameMetadataCache[appId] || {};
-        const originalName = getSafeGameName({ ...metadata, customName: '' }, appId);
+        const originalName = getSafeGameName(metadata, appId, false);
         const input = document.createElement('input');
         input.type = 'text';
-        input.value = metadata.customName || originalName;
+        input.value = customGameNames[String(appId)] || originalName;
         input.setAttribute('aria-label', '게임명 편집');
         input.style.cssText = 'width:100%;box-sizing:border-box;font:inherit;color:inherit;background:transparent;border:none;outline:none;box-shadow:none;padding:2px 4px;';
         nameElement.textContent = '';
@@ -2485,11 +2527,9 @@
             if (event.key === 'Enter') {
                 event.preventDefault();
                 const value = input.value.trim();
-                const nextMetadata = { ...metadata };
-                if (value) nextMetadata.customName = value;
-                else delete nextMetadata.customName;
-                gameMetadataCache[appId] = nextMetadata;
-                saveMetadataCache();
+                if (value) customGameNames[String(appId)] = value;
+                else delete customGameNames[String(appId)];
+                persistCustomGameNames();
                 const displayName = value || originalName;
                 nameElement.textContent = displayName;
                 nameElement.removeAttribute('title');
@@ -2498,7 +2538,7 @@
                 if (image) image.alt = displayName;
             } else if (event.key === 'Escape') {
                 event.preventDefault();
-                nameElement.textContent = metadata.customName || originalName;
+                nameElement.textContent = customGameNames[String(appId)] || originalName;
             }
         });
     }
@@ -2809,7 +2849,7 @@
         Object.keys(pendingUnmarkGames).forEach(appId => delete snapshot[appId]);
         const customNames = {};
         Object.keys(snapshot).forEach(appId => {
-            const customName = gameMetadataCache[appId] && gameMetadataCache[appId].customName;
+            const customName = customGameNames[appId];
             if (typeof customName === 'string' && customName.trim()) {
                 customNames[appId] = customName.trim();
             }
@@ -2935,7 +2975,7 @@
                     mergedAddedAt[appId] = imported.addedAt[appId];
                 }
                 if (Object.prototype.hasOwnProperty.call(imported.customNames, appId)) {
-                    gameMetadataCache[appId] = { ...(gameMetadataCache[appId] || {}), customName: imported.customNames[appId] };
+                    customGameNames[appId] = imported.customNames[appId];
                 }
             });
             fillMissingAddedAtTimestamps(imported.games, mergedAddedAt);
@@ -2945,19 +2985,10 @@
             highlightedGames = imported.games;
             gameAddedAt = { ...imported.addedAt };
             fillMissingAddedAtTimestamps(highlightedGames, gameAddedAt);
-            Object.keys(gameMetadataCache).forEach(appId => {
-                if (gameMetadataCache[appId] && Object.prototype.hasOwnProperty.call(gameMetadataCache[appId], 'customName')) {
-                    const nextMetadata = { ...gameMetadataCache[appId] };
-                    delete nextMetadata.customName;
-                    gameMetadataCache[appId] = nextMetadata;
-                }
-            });
-            Object.keys(imported.customNames).forEach(appId => {
-                gameMetadataCache[appId] = { ...(gameMetadataCache[appId] || {}), customName: imported.customNames[appId] };
-            });
+            customGameNames = { ...imported.customNames };
         }
 
-        saveMetadataCache();
+        persistCustomGameNames();
         pendingUnmarkGames = {};
         GM_setValue(PENDING_UNMARK_STORAGE_KEY, pendingUnmarkGames);
         GM_setValue('highlightedGames', highlightedGames);
