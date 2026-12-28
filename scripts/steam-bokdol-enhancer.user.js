@@ -1002,7 +1002,7 @@
     let customGameNamesChanged = false;
     Object.keys(customGameNames).forEach(appId => {
         const name = customGameNames[appId];
-        if (!/^\\d+$/.test(String(appId)) || typeof name !== 'string' || !name.trim()) {
+        if (!/^\d+$/.test(String(appId)) || typeof name !== 'string' || !name.trim()) {
             delete customGameNames[appId];
             customGameNamesChanged = true;
         } else if (name !== name.trim()) {
