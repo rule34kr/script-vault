@@ -36,10 +36,12 @@ jobs:
           test -f src/main.js
           test -f src/modules/steam-transport.js
           test -f src/modules/game-name-utils.js
+          test -f src/modules/metadata-utils.js
           test "$(find src/parts -maxdepth 1 -name '*.js' | wc -l)" -eq 10
           node --check src/main.js
           node --check src/modules/steam-transport.js
           node --check src/modules/game-name-utils.js
+          node --check src/modules/metadata-utils.js
       - name: Build userscript
         working-directory: ${{ runner.temp }}/source
         run: |
