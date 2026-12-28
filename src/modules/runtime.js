@@ -434,17 +434,6 @@ export function startRuntime() {
         GM_setValue(STEAM_TAG_NAME_CACHE_KEY, steamTagNameCache);
     }
 
-    // Steam StoreBrowse는 별도 장르 필드 대신 태그를 제공하므로 대표 장르 태그로 분류합니다.
-    function deriveGenreNames(tags, explicitGenres = []) {
-        const result = new Set(readNamedMetadataList(explicitGenres));
-        const tagNames = (tags || []).flatMap(tag => [tag.name, tag.englishName]).filter(Boolean)
-            .map(name => String(name).trim().toLocaleLowerCase());
-        GENRE_TAG_ALIASES.forEach(genre => {
-            if (genre.aliases.some(alias => tagNames.includes(alias.toLocaleLowerCase()))) result.add(genre.label);
-        });
-        return [...result].sort((a, b) => a.localeCompare(b, 'ko-KR'));
-    }
-
     function isMetadataFresh(metadata) {
         return !!(
             metadata &&
@@ -456,112 +445,6 @@ export function startRuntime() {
 
     function saveMetadataCache() {
         GM_setValue(STEAM_METADATA_CACHE_KEY, gameMetadataCache);
-    }
-
-    function buildMetadataRecord(appId, koreanItem, englishItem) {
-        const existingCache = gameMetadataCache[appId] || {};
-        const cached = existingCache.cacheVersion === STEAM_METADATA_CACHE_VERSION ? existingCache : {};
-        const koName = koreanItem && Number(koreanItem.success) !== 0 &&
-            isValidGameName(koreanItem.name, appId) && containsHangul(koreanItem.name)
-            ? koreanItem.name.trim() : '';
-        const enName = englishItem && Number(englishItem.success) !== 0 && isValidGameName(englishItem.name, appId)
-            ? englishItem.name.trim() : '';
-        const defaultSourceName = (koreanItem && Number(koreanItem.success) !== 0 && isValidGameName(koreanItem.name, appId)
-            ? koreanItem.name.trim() : '') ||
-            (englishItem && Number(englishItem.success) !== 0 && isValidGameName(englishItem.name, appId)
-                ? englishItem.name.trim() : '');
-        const selectedName = koName || enName || defaultSourceName || '';
-        const items = [koreanItem, englishItem].filter(item => item && Number(item.success) !== 0);
-
-        const imageCandidates = [
-            ...ImageLoader.getStoreItemImageUrls(koreanItem, appId),
-            ...ImageLoader.getStoreItemImageUrls(englishItem, appId)
-        ];
-        const uniqueImageCandidates = [...new Set(imageCandidates)];
-        const imageUrl = uniqueImageCandidates[0] || cached.header_image || '';
-        const imageFallback = uniqueImageCandidates[1] || cached.header_image_fallback || '';
-
-        const purchaseSource = items.find(item => (
-            item.is_free || item.best_purchase_option ||
-            (Array.isArray(item.purchase_options) && item.purchase_options.length)
-        )) || koreanItem || englishItem || {};
-        const purchase = getPurchasePrice(purchaseSource);
-        const franchises = getBasicInfoLists(items, 'franchises');
-        const developers = getBasicInfoLists(items, 'developers');
-        const publishers = getBasicInfoLists(items, 'publishers');
-        const rawTags = getRawStoreTags(items);
-        const explicitGenres = getBasicInfoLists(items, 'genres');
-        const releaseTimestamp = getReleaseTimestamp(items);
-        const platforms = getPlatformFlags(items);
-        const reviews = getReviewSummary(items);
-        const hasSuccessfulItem = items.length > 0;
-
-        const record = {
-            cacheVersion: STEAM_METADATA_CACHE_VERSION,
-            cachedAt: Date.now(),
-            name: selectedName,
-            nameKo: koName,
-            nameEn: enName,
-            defaultName: defaultSourceName,
-            header_image: imageUrl,
-            header_image_fallback: imageFallback,
-            header_image_candidates: uniqueImageCandidates.length ? uniqueImageCandidates : (cached.header_image_candidates || []),
-            is_free: purchase.isFree,
-            final_formatted: purchase.finalFormatted,
-            initial_formatted: purchase.originalFormatted,
-            final_price_cents: purchase.finalPriceCents,
-            original_price_cents: purchase.originalPriceCents,
-            discount_percent: purchase.discountPercent,
-            currency: 'KRW',
-            tag_ids: rawTags,
-            tags: rawTags.map(tag => ({ ...tag, name: '', englishName: '' })),
-            genres: explicitGenres,
-            franchises,
-            developers,
-            publishers,
-            release_timestamp: releaseTimestamp,
-            platforms,
-            review_percent_positive: reviews.percentPositive,
-            review_count: reviews.reviewCount
-        };
-        record.genres = deriveGenreNames(record.tags, explicitGenres);
-        if (!hasSuccessfulItem || (!record.name && !record.header_image && !record.final_formatted && !record.is_free)) {
-            return null;
-        }
-        return record;
-    }
-
-    function indexStoreItemsByAppId(items) {
-        const indexed = new Map();
-        if (!Array.isArray(items)) return indexed;
-        items.forEach(item => {
-            if (item && item.appid !== undefined && item.appid !== null) {
-                indexed.set(String(item.appid), item);
-            }
-        });
-        return indexed;
-    }
-
-    function hasValidKoreanMetadataName(item, appId) {
-        return !!(
-            item &&
-            Number(item.success) !== 0 &&
-            isValidGameName(item.name, appId) &&
-            containsHangul(item.name)
-        );
-    }
-
-    function applyLocalizedTagNames(metadata) {
-        metadata.tags = (metadata.tag_ids || []).map(tag => {
-            const names = steamTagNameCache[String(tag.tagid)] || {};
-            return {
-                tagid: String(tag.tagid),
-                weight: Number(tag.weight) || 0,
-                name: String(names.name || names.englishName || '').trim(),
-                englishName: String(names.englishName || '').trim()
-            };
-        });
-        metadata.genres = deriveGenreNames(metadata.tags, metadata.genres || []);
     }
 
     async function fetchMetadataBatch(appIds) {
@@ -588,7 +471,8 @@ export function startRuntime() {
             const record = buildMetadataRecord(
                 appId,
                 koreanById.get(String(appId)) || null,
-                englishById.get(String(appId)) || null
+                englishById.get(String(appId)) || null,
+                gameMetadataCache[appId] || {}
             );
             if (record) {
                 gameMetadataCache[appId] = record;
@@ -600,7 +484,7 @@ export function startRuntime() {
             const tagIds = updated.flatMap(appId => (gameMetadataCache[appId].tag_ids || []).map(tag => String(tag.tagid)));
             await fetchLocalizedTagNames(tagIds);
             updated.forEach(appId => {
-                applyLocalizedTagNames(gameMetadataCache[appId]);
+                applyLocalizedTagNames(gameMetadataCache[appId], steamTagNameCache);
             });
             saveMetadataCache();
         }
@@ -916,6 +800,28 @@ export function startRuntime() {
         setGameCardImage,
         cancelCrackedPageImageLoads
     });
+
+    const metadataRecordTools = createMetadataRecordTools({
+        cacheVersion: STEAM_METADATA_CACHE_VERSION,
+        genreTagAliases: GENRE_TAG_ALIASES,
+        isValidGameName,
+        containsHangul,
+        readNamedMetadataList,
+        imageLoader: ImageLoader,
+        getPurchasePrice,
+        getBasicInfoLists,
+        getRawStoreTags,
+        getReleaseTimestamp,
+        getPlatformFlags,
+        getReviewSummary
+    });
+    const {
+        deriveGenreNames,
+        buildMetadataRecord,
+        indexStoreItemsByAppId,
+        hasValidKoreanMetadataName,
+        applyLocalizedTagNames
+    } = metadataRecordTools;
     function getCrackedGameMetadata(appId) {
         return gameMetadataCache[String(appId)] || {};
     }
