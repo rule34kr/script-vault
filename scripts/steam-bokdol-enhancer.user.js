@@ -2,7 +2,7 @@
 // @name         Steam Bokdol Enhancer
 // @name:ko      스팀 복돌 인핸서
 // @namespace    https://github.com/rule34kr/script-vault
-// @version      5.39
+// @version      5.40
 // @updateURL    https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @downloadURL  https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @description     Enhances the Steam Store with interactive game highlighting and a dedicated library for managing marked games. Browse your collection with search, sorting, filters, tag selection, and franchise grouping. Retrieve game details, prices, images, release dates, platforms, developers, and review scores through the Steam Web API. Includes local and cloud backup, restore, and automatic backup support.
@@ -503,8 +503,22 @@ function startRuntime() {
                     ? parsed[appId].data.movies : [];
                 const movie = movies.find(item => item && (item.mp4 || item.webm));
                 if (!movie) return '';
-                const sources = [movie.mp4?.['480'], movie.mp4?.max, movie.webm?.['480'], movie.webm?.max];
-                return sources.find(value => typeof value === 'string' && /^https?:\/\//i.test(value)) || '';
+                const sources = [movie.webm?.['480'], movie.webm?.max, movie.mp4?.['480'], movie.mp4?.max];
+                const trailerUrl = sources.find(value => typeof value === 'string' && /^https?:\/\//i.test(value));
+                if (!trailerUrl) return '';
+                try {
+                    const microtrailer = new URL(trailerUrl);
+                    if (!/(^|\/)store_trailers\//i.test(microtrailer.pathname)) return '';
+                    microtrailer.pathname = microtrailer.pathname
+                        .replace(/\/store_trailers\/steam\/apps\/(\d+)\//i, '/store_trailers/$1/')
+                        .replace(/\/[^/]+$/, '/microtrailer.webm');
+                    microtrailer.hostname = 'video.fastly.steamstatic.com';
+                    microtrailer.search = '';
+                    microtrailer.hash = '';
+                    return microtrailer.href;
+                } catch (error) {
+                    return '';
+                }
             },
             networkErrorMessage: 'Steam 영상 정보를 불러오지 못했습니다.',
             timeoutErrorMessage: 'Steam 영상 정보 요청 시간이 초과되었습니다.'
@@ -532,7 +546,7 @@ function startRuntime() {
         return new Promise((resolve, reject) => {
             GM_xmlhttpRequest({
                 method: 'POST',
-                url: `https://store.steampowered.com/api/${action}towishlist`,
+                url: `https://store.steampowered.com/api/${action === 'remove' ? 'removefrom' : 'add'}towishlist`,
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
                 data,
                 responseType: 'json',
