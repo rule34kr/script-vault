@@ -41,7 +41,7 @@ assert.ok(source.includes('function buildGameCard('), 'Game-library card renderi
 assert.ok(source.includes('const ImageLoader = Object.freeze({'), 'Image-loader component API must be exposed.');
 assert.ok(source.includes('const GameLibrary = Object.freeze({'), 'Game-library component API must be exposed.');
 assert.ok(source.includes('crackedGameNameCollator'), 'Game-name sorting should reuse a collator.');
-assert.ok(source.includes('selectedTagIds = new Set(crackedViewState.selectedTags.map(String))'), 'Selected tag IDs should be normalized once per filter pass.');
+assert.ok(source.includes('const selectedTagIds = new Set(crackedViewState.selectedTags.map(String))'), 'Selected tag IDs should be normalized once per filter pass.');
 assert.ok(source.includes('const fullScanRequired = !rows.length && document.body.classList.contains(\'app_details_page\')'), 'App detail pages must retain the purchase-button recovery scan.');
 
 process.stdout.write('Static checks passed: source bundle, metadata, storage migration, API transport, and backup compatibility.\n');
