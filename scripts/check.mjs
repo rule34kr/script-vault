@@ -11,7 +11,7 @@ const distribution = readFileSync(resolve(root, 'scripts/steam-bokdol-enhancer.u
 assert.equal(source, distribution, 'Built userscript must match the complete ESM source graph.');
 assert.ok(source.includes('function installStyles(GM_addStyle)'), 'Styles must be isolated in their own ESM module.');
 assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
-assert.match(source, /^\/\/ @version\s+5.53\s*$/m, 'Expected release version 5.53.');
+assert.match(source, /^\/\/ @version\s+5.54\s*$/m, 'Expected release version 5.54.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
 assert.ok(source.includes('startRuntime();'), 'The bundled ESM runtime must be started.');
 assert.equal(source.split('GM_xmlhttpRequest({').length - 1, 1, 'Only metadata requests use GM_xmlhttpRequest; wishlist actions use native Steam controls.');
@@ -38,6 +38,9 @@ assert.ok(source.includes('button[class~="p0Gsr94HawQ-"].Focusable'), 'Wishlist 
 assert.ok(source.includes('span.MqFcMoKfvAw-'), 'Wishlist removal must identify the native delete label.');
 assert.ok(source.includes("label?.textContent.trim() === '삭제'"), 'Wishlist removal must match the native 삭제 control.');
 assert.ok(source.includes('nativeButton.click();'), 'Wishlist removal must invoke the original Steam button click handler.');
+assert.ok(source.includes('wishlistSessionAppIds.delete(id);'), 'Wishlist removal must immediately remove the custom card from the current session.');
+assert.ok(source.includes('?.remove();'), 'Wishlist removal must remove the rendered game card immediately.');
+assert.ok(source.includes('[...wishlistSessionAppIds].filter(appId => !wishlistRemovedAppIds.has(appId))'), 'Removed wishlist cards must stay hidden during subsequent grid renders.');
 assert.ok(source.includes('PENDING_NATIVE_WISHLIST_ADD_KEY'), 'Wishlist re-add must continue through Steam’s native add button.');
 assert.ok(!source.includes('modifySteamWishlist') && !source.includes('removefromwishlist'), 'Wishlist actions must not send custom API requests.');
 assert.ok(source.includes('sbe-wishlist-card-original-price'), 'Wishlist prices must display the crossed-out original price.');

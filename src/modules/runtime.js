@@ -376,6 +376,9 @@ export function startRuntime() {
                 wishlistRemovedAppIds.add(id);
                 updateWishlistToggleButton(button, id);
                 button.title = 'Steam 기본 삭제 버튼을 실행했습니다.';
+                // 찜 해제 직후 커스텀 카드도 즉시 제거하고, 같은 페이지의 재렌더링에서도 다시 나타나지 않게 합니다.
+                wishlistSessionAppIds.delete(id);
+                document.querySelector(`.sbe-wishlist-card[data-app-id="${id}"]`)?.remove();
                 nativeButton.click();
                 console.info('[Steam Bokdol Enhancer] Steam 기본 삭제 버튼 클릭 완료:', { appId: id });
             } else {
@@ -605,7 +608,7 @@ export function startRuntime() {
             if (root.parentElement !== host || (anchor !== root && root.nextElementSibling !== anchor)) host.insertBefore(root, anchor);
 
             const grid = root.querySelector('.sbe-wishlist-grid');
-            const appIds = [...wishlistSessionAppIds];
+            const appIds = [...wishlistSessionAppIds].filter(appId => !wishlistRemovedAppIds.has(appId));
             const existing = new Map(Array.from(grid.querySelectorAll('.sbe-wishlist-card')).map(card => [card.dataset.appId, card]));
             appIds.forEach(appId => {
                 const current = existing.get(appId);
