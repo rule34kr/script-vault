@@ -14,7 +14,7 @@ assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be a
 assert.match(source, /^\/\/ @version\s+5.47\s*$/m, 'Expected release version 5.47.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
 assert.ok(source.includes('startRuntime();'), 'The bundled ESM runtime must be started.');
-assert.equal((source.match(/GM_xmlhttpRequest\(\{/g) || []).length, 2, 'Steam API transport and wishlist actions should use the shared request permission.');
+assert.equal((source.match(/GM_xmlhttpRequest\(\{/g) || []).length, 1, 'Only the Steam metadata transport should use GM_xmlhttpRequest; wishlist actions must use page-world fetch.');
 assert.ok(source.includes("CUSTOM_GAME_NAMES_STORAGE_KEY = 'crackedGameCustomNames'"), 'Custom game names must use independent storage.');
 assert.ok(source.includes('__crackedGameAddedAt') && source.includes('__crackedGameCustomNames'), 'Legacy backup payload fields must remain supported.');
 assert.ok(source.includes('customNames: snapshot.customNames'), 'Serialized backups must retain custom game names.');
