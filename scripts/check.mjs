@@ -34,7 +34,7 @@ assert.ok(source.includes('[data-rfd-draggable-id^="WishlistItem-"]'), 'Wishlist
 assert.ok(source.includes('.as-note[data-appid]'), 'Wishlist app IDs must be read from the current Steam note element.');
 assert.ok(source.includes('[data-rfd-droppable-id="droppable"]'), 'Wishlist grid must replace the current Steam droppable list.');
 assert.ok(source.includes('wishlistRemovedAppIds'), 'Wishlist removals must remain reversible in the current grid session.');
-assert.ok(source.includes("action === 'remove' ? 'removefrom' : 'add'"), 'Wishlist removal must use Steam removefromwishlist endpoint.');
+assert.ok(source.includes("action === 'remove' ? '/api/removefromwishlist' : '/api/addtowishlist'"), 'Wishlist actions must use the correct same-origin Steam endpoints.');
 assert.ok(source.includes('getWishlistVideoUrl'), 'Wishlist cards must support Steam trailer hover previews.');
 assert.ok(source.includes('include_trailers: true'), 'Steam StoreBrowse metadata must include trailer assets.');
 assert.ok(source.includes("(apiKey ? 'key=' + encodeURIComponent(apiKey) + '&' : '')"), 'Steam StoreBrowse metadata must work without a Web API key.');
@@ -42,7 +42,9 @@ assert.ok(source.includes('microtrailer_url: microtrailerUrl'), 'Wishlist previe
 assert.ok(source.includes("action: action === 'remove' ? 'remove' : 'add'"), 'Wishlist mutations must send the required action parameter.');
 assert.ok(source.includes('typeof unsafeWindow !== \'undefined\' ? unsafeWindow.g_sessionID'), 'Wishlist requests must read the Steam page-world session ID when available.');
 assert.ok(source.includes("cookie.startsWith('sessionid=')"), 'Wishlist requests must fall back to the Steam sessionid cookie.');
-assert.ok(source.includes('withCredentials: true'), 'Wishlist requests must include Steam login cookies.');
+assert.ok(source.includes("pageFetch.call(pageWindow, endpoint"), 'Wishlist requests must use the Steam page-world fetch API.');
+assert.ok(source.includes("credentials: 'same-origin'"), 'Wishlist requests must send same-origin Steam login cookies.');
+assert.ok(source.includes('responseBody: responsePreview'), 'Wishlist failures must log the HTTP response body for diagnosis.');
 assert.ok(source.includes("toggleButton.addEventListener('click', event => {"), 'Each wishlist toggle button must own its click handler directly.');
 assert.ok(source.includes('event.preventDefault();\n            event.stopPropagation();'), 'Wishlist button clicks must not navigate the game card or bubble to parent handlers.');
 assert.ok(source.includes('if (toggleButton.disabled) return;'), 'Wishlist button handler must ignore disabled buttons.');
