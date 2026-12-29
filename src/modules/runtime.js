@@ -313,44 +313,78 @@ export function startRuntime() {
         button.setAttribute('aria-label', removed ? '찜 목록에 다시 추가' : '찜 목록에서 해제');
     }
 
-    function modifySteamWishlist(appId, action) {
-        // Steam의 페이지 전역 변수는 userscript 격리 영역에서 보이지 않을 수 있으므로
-        // page world와 DOM input, sessionid 쿠키를 순서대로 확인합니다.
-        const pageSessionId = typeof unsafeWindow !== 'undefined' ? unsafeWindow.g_sessionID : '';
-        const inputSessionId = document.querySelector('input[name="sessionid"]')?.value || '';
-        const cookieSessionId = document.cookie.split(';')
-            .map(cookie => cookie.trim())
-            .find(cookie => cookie.startsWith('sessionid='))
-            ?.slice('sessionid='.length) || '';
-        const sessionId = String(pageSessionId || window.g_sessionID || inputSessionId || cookieSessionId || '').trim();
-        if (!sessionId) return Promise.reject(new Error('Steam 세션 정보를 찾을 수 없습니다. 페이지 전역 변수, 입력 필드 및 쿠키에서 세션 정보를 찾지 못했습니다. Steam 로그인 상태를 확인하세요.'));
-        if (typeof GM_xmlhttpRequest !== 'function') return Promise.reject(new Error('GM_xmlhttpRequest 권한이 없습니다.'));
-        const data = new URLSearchParams({ sessionid: sessionId, appid: String(appId), action: action === 'remove' ? 'remove' : 'add' }).toString();
-        return new Promise((resolve, reject) => {
-            GM_xmlhttpRequest({
-                method: 'POST',
-                url: `https://store.steampowered.com/api/${action === 'remove' ? 'removefrom' : 'add'}towishlist`,
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
-                data,
-                responseType: 'json',
-                withCredentials: true,
-                onload: response => {
-                    let payload = response.response;
-                    if (typeof payload === 'string') {
-                        try { payload = JSON.parse(payload); } catch (error) { /* handled below */ }
-                    }
-                    if (!payload && response.responseText) {
-                        try { payload = JSON.parse(response.responseText); } catch (error) { /* handled below */ }
-                    }
-                    const success = response.status >= 200 && response.status < 300 &&
-                        (payload == null || payload?.success === true || payload?.success === 1 || payload?.success === '1');
-                    if (success) resolve(true);
-                    else reject(new Error(payload?.error || `Steam 찜 목록 ${action === 'add' ? '추가' : '해제'}에 실패했습니다. (HTTP ${response.status})`));
-                },
-                onerror: () => reject(new Error('Steam 찜 목록 요청 중 네트워크 오류가 발생했습니다.')),
-                ontimeout: () => reject(new Error('Steam 찜 목록 요청 시간이 초과되었습니다.'))
-            });
+    async function modifySteamWishlist(appId, action) {
+        // Steam 페이지의 실행 환경에서 same-origin fetch를 호출해 로그인 쿠키와 요청 출처를 그대로 사용합니다.
+        const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+        const pageFetch = pageWindow.fetch;
+        if (typeof pageFetch !== 'function') {
+            throw new Error('Steam 페이지 fetch API를 사용할 수 없습니다.');
+        }
+
+        const sessionId = String(
+            pageWindow.g_sessionID ||
+            document.querySelector('input[name="sessionid"]')?.value ||
+            ''
+        ).trim();
+        if (!sessionId) {
+            throw new Error('Steam 세션 정보를 찾을 수 없습니다. Steam 로그인 상태를 확인하세요.');
+        }
+
+        const endpoint = action === 'remove' ? '/api/removefromwishlist' : '/api/addtowishlist';
+        const body = new URLSearchParams({
+            sessionid: sessionId,
+            appid: String(appId),
+            action: action === 'remove' ? 'remove' : 'add'
         });
+
+        let response;
+        let responseText = '';
+        try {
+            response = await pageFetch.call(pageWindow, endpoint, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body
+            });
+            responseText = await response.text();
+        } catch (error) {
+            console.error('[Steam Bokdol Enhancer] 찜 요청 네트워크 예외:', {
+                appId: String(appId),
+                action,
+                endpoint,
+                error
+            });
+            throw new Error('Steam 찜 목록 요청 중 네트워크 오류가 발생했습니다: ' + (error?.message || String(error)));
+        }
+
+        let payload = null;
+        try {
+            payload = responseText ? JSON.parse(responseText) : null;
+        } catch (error) {
+            // HTML 차단 페이지 등 JSON이 아닌 응답은 아래 진단 오류에 원문 일부를 포함합니다.
+        }
+
+        const success = response.ok &&
+            (payload == null || payload?.success === true || payload?.success === 1 || payload?.success === '1');
+        if (success) return true;
+
+        const responsePreview = responseText.replace(/\\s+/g, ' ').trim().slice(0, 500);
+        console.error('[Steam Bokdol Enhancer] 찜 요청 거부 응답:', {
+            appId: String(appId),
+            action,
+            endpoint,
+            status: response.status,
+            statusText: response.statusText,
+            contentType: response.headers.get('content-type') || '',
+            responseBody: responsePreview
+        });
+
+        const serverError = typeof payload?.error === 'string' ? payload.error : '';
+        const detail = serverError || responsePreview || response.statusText || '응답 본문 없음';
+        throw new Error(`Steam 요청 거부 (HTTP ${response.status}): ${detail}`);
     }
 
     async function toggleWishlistState(appId, button) {
