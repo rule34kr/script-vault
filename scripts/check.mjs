@@ -45,6 +45,9 @@ assert.ok(source.includes('event.preventDefault();\n            event.stopPropag
 assert.ok(source.includes('if (toggleButton.disabled) return;\n            toggleWishlistState(id, toggleButton);'), 'Wishlist button handler must ignore disabled buttons and invoke the state toggle.');
 assert.ok(!source.includes("document.addEventListener('click'"), 'Wishlist button clicks must not depend on a document-level delegated handler.');
 assert.ok(source.includes('toggleButton.dataset.wishlistToggle = id'), 'Wishlist buttons must retain their app ID as a data attribute.');
+assert.ok(source.includes("button.textContent = '요청 중…'"), 'Wishlist clicks must immediately expose that a request started.');
+assert.ok(source.includes("button.textContent = '요청 실패'"), 'Wishlist request failures must be visible on the button.');
+assert.ok(source.includes('찜 버튼 click 이벤트 수신:'), 'Wishlist click-handler execution must be logged for diagnostics.');
 assert.ok(source.includes("replace(/\\/store_trailers\\/steam\\/apps\\//i, '/store_trailers/')"), 'Steam microtrailer URLs must normalize the /steam/apps/ path prefix.');
 assert.ok(source.includes("include_trailers: true"), 'StoreBrowse requests must include trailer metadata.');
 assert.ok(source.includes('metadata.final_formatted'), 'Wishlist prices must come from Korean Steam API metadata.');
