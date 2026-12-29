@@ -556,14 +556,22 @@ function startRuntime() {
         wishlistBusyAppIds.add(id);
         button.disabled = true;
         button.classList.add('is-loading');
+        button.classList.remove('is-error');
+        button.textContent = '요청 중…';
+        button.title = 'Steam 찜 목록에 변경 요청을 보내는 중입니다.';
         const action = wishlistRemovedAppIds.has(id) ? 'add' : 'remove';
+        console.info('[Steam Bokdol Enhancer] 찜 버튼 클릭 감지:', { appId: id, action });
         try {
             await modifySteamWishlist(id, action);
             if (action === 'remove') wishlistRemovedAppIds.add(id);
             else wishlistRemovedAppIds.delete(id);
             updateWishlistToggleButton(button, id);
+            button.title = action === 'remove' ? '찜 목록에서 해제했습니다.' : '찜 목록에 다시 추가했습니다.';
+            console.info('[Steam Bokdol Enhancer] 찜 목록 변경 성공:', { appId: id, action });
         } catch (error) {
-            console.warn('[Steam Bokdol Enhancer] 찜 목록 변경 실패:', error);
+            console.error('[Steam Bokdol Enhancer] 찜 목록 변경 실패:', { appId: id, action, error });
+            button.classList.add('is-error');
+            button.textContent = '요청 실패';
             button.title = error.message || '찜 목록 변경에 실패했습니다.';
         } finally {
             wishlistBusyAppIds.delete(id);
@@ -701,6 +709,7 @@ function startRuntime() {
             event.preventDefault();
             event.stopPropagation();
             if (toggleButton.disabled) return;
+            console.info('[Steam Bokdol Enhancer] 찜 버튼 click 이벤트 수신:', id);
             toggleWishlistState(id, toggleButton);
         });
         footer.append(addedDate, toggleButton);
@@ -3283,6 +3292,9 @@ function installStyles(GM_addStyle) {
             border-color: rgba(164,208,7,.7); background: rgba(112,145,0,.25); color: #e3f5a5;
         }
         #sbe-wishlist-grid-root .sbe-wishlist-toggle:disabled { opacity: .55; cursor: wait; }
+        #sbe-wishlist-grid-root .sbe-wishlist-toggle.is-error {
+            border-color: rgba(217,121,112,.7); background: rgba(145,48,42,.22); color: #ffaaa2;
+        }
         @media (max-width: 900px) {
             #sbe-wishlist-grid-root { width: calc(100% - 28px); }
             #sbe-wishlist-grid-root .sbe-wishlist-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
