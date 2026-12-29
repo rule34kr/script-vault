@@ -2,7 +2,7 @@
 // @name         Steam Bokdol Enhancer
 // @name:ko      스팀 복돌 인핸서
 // @namespace    https://github.com/rule34kr/script-vault
-// @version      5.53
+// @version      5.54
 // @updateURL    https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @downloadURL  https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @description     Enhances the Steam Store with interactive game highlighting and a dedicated library for managing marked games. Browse your collection with search, sorting, filters, tag selection, and franchise grouping. Retrieve game details, prices, images, release dates, platforms, developers, and review scores through the Steam Web API. Includes local and cloud backup, restore, and automatic backup support.
@@ -583,6 +583,9 @@ function startRuntime() {
                 wishlistRemovedAppIds.add(id);
                 updateWishlistToggleButton(button, id);
                 button.title = 'Steam 기본 삭제 버튼을 실행했습니다.';
+                // 찜 해제 직후 커스텀 카드도 즉시 제거하고, 같은 페이지의 재렌더링에서도 다시 나타나지 않게 합니다.
+                wishlistSessionAppIds.delete(id);
+                document.querySelector(`.sbe-wishlist-card[data-app-id="${id}"]`)?.remove();
                 nativeButton.click();
                 console.info('[Steam Bokdol Enhancer] Steam 기본 삭제 버튼 클릭 완료:', { appId: id });
             } else {
@@ -812,7 +815,7 @@ function startRuntime() {
             if (root.parentElement !== host || (anchor !== root && root.nextElementSibling !== anchor)) host.insertBefore(root, anchor);
 
             const grid = root.querySelector('.sbe-wishlist-grid');
-            const appIds = [...wishlistSessionAppIds];
+            const appIds = [...wishlistSessionAppIds].filter(appId => !wishlistRemovedAppIds.has(appId));
             const existing = new Map(Array.from(grid.querySelectorAll('.sbe-wishlist-card')).map(card => [card.dataset.appId, card]));
             appIds.forEach(appId => {
                 const current = existing.get(appId);
