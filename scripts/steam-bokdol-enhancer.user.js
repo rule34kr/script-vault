@@ -2,7 +2,7 @@
 // @name         Steam Bokdol Enhancer
 // @name:ko      스팀 복돌 인핸서
 // @namespace    https://github.com/rule34kr/script-vault
-// @version      5.51
+// @version      5.52
 // @updateURL    https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @downloadURL  https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @description     Enhances the Steam Store with interactive game highlighting and a dedicated library for managing marked games. Browse your collection with search, sorting, filters, tag selection, and franchise grouping. Retrieve game details, prices, images, release dates, platforms, developers, and review scores through the Steam Web API. Includes local and cloud backup, restore, and automatic backup support.
@@ -520,102 +520,45 @@ function startRuntime() {
         button.setAttribute('aria-label', removed ? '찜 목록에 다시 추가' : '찜 목록에서 해제');
     }
 
-    function getWishlistActionContext() {
-        const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
-        const inlineSource = document.documentElement.innerHTML;
-        const sessionFromSource = inlineSource.match(/(?:var\s+)?g_sessionID\s*=\s*["']([^"']+)["']/)?.[1] || '';
-        const baseFromSource = inlineSource.match(/(?:var\s+)?g_strWishlistBaseURL\s*=\s*["']([^"']+)["']/)?.[1] || '';
+    function modifySteamWishlist(appId, action) {
         const sessionId = String(
-            pageWindow.g_sessionID ||
+            (typeof unsafeWindow !== 'undefined' && unsafeWindow.g_sessionID) ||
             window.g_sessionID ||
             document.querySelector('input[name="sessionid"]')?.value ||
-            document.cookie.match(/(?:^|;\s*)sessionid=([^;]+)/)?.[1] ||
-            sessionFromSource ||
             ''
         );
-        let wishlistBase = String(pageWindow.g_strWishlistBaseURL || window.g_strWishlistBaseURL || baseFromSource || '');
-        if (!wishlistBase) {
-            const match = window.location.pathname.match(/^(\/wishlist\/(?:profiles|id)\/[^/]+\/?)/);
-            wishlistBase = match?.[1] || '';
+        if (!sessionId) return Promise.reject(new Error('Steam 세션 정보를 찾을 수 없습니다. 로그인 상태를 확인하세요.'));
+        if (typeof GM_xmlhttpRequest !== 'function') {
+            return Promise.reject(new Error('GM_xmlhttpRequest 권한이 없습니다.'));
         }
-        if (wishlistBase && !wishlistBase.endsWith('/')) wishlistBase += '/';
-        if (!sessionId) throw new Error('Steam 세션 정보를 찾지 못했습니다. 찜 목록 페이지를 새로고침한 뒤 다시 시도하세요.');
-        if (!wishlistBase) throw new Error('Steam 찜 목록 주소를 확인하지 못했습니다. 찜 목록 페이지에서 다시 시도하세요.');
-        return { pageWindow, sessionId, endpoint: new URL(wishlistBase, window.location.origin).href };
-    }
 
-    async function fetchSteamWishlistIds(pageFetch) {
-        const url = new URL('/dynamicstore/userdata/', window.location.origin);
-        url.searchParams.set('sbe_wishlist_check', String(Date.now()) + '-' + Math.random().toString(36).slice(2));
-        const response = await pageFetch(url.href, {
-            method: 'GET',
-            credentials: 'same-origin',
-            cache: 'no-store',
-            headers: { 'Accept': 'application/json' }
+        const isRemove = action === 'remove';
+        const data = new URLSearchParams({ sessionid: sessionId, appid: String(appId) }).toString();
+        return new Promise((resolve, reject) => {
+            GM_xmlhttpRequest({
+                method: 'POST',
+                url: 'https://store.steampowered.com/api/' + (isRemove ? 'removefrom' : 'add') + 'towishlist',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+                data,
+                responseType: 'json',
+                onload: response => {
+                    let payload = response.response;
+                    if (typeof payload === 'string') {
+                        try { payload = JSON.parse(payload); } catch (error) { /* handled below */ }
+                    }
+                    if (!payload && response.responseText) {
+                        try { payload = JSON.parse(response.responseText); } catch (error) { /* handled below */ }
+                    }
+                    const success = response.status >= 200 && response.status < 300 &&
+                        (payload == null || payload?.success === true || payload?.success === 1 || payload?.success === '1');
+                    if (success) resolve(true);
+                    else reject(new Error(payload?.error || 'Steam 찜 목록 ' + (isRemove ? '해제' : '추가') + '에 실패했습니다. (HTTP ' + response.status + ')'));
+                },
+                onerror: () => reject(new Error('Steam 찜 목록 요청 중 네트워크 오류가 발생했습니다.')),
+                ontimeout: () => reject(new Error('Steam 찜 목록 요청 시간이 초과되었습니다.'))
+            });
         });
-        if (!response.ok) {
-            throw new Error('Steam 찜 목록 확인에 실패했습니다. (HTTP ' + response.status + ')');
-        }
-        const contentType = response.headers.get('content-type') || '';
-        if (!contentType.includes('json')) {
-            throw new Error('Steam 찜 목록 확인 응답이 JSON이 아닙니다. 로그인 또는 접근 권한을 확인하세요.');
-        }
-        const payload = await response.json();
-        if (!payload || !Array.isArray(payload.rgWishlist)) {
-            throw new Error('Steam 찜 목록 응답에 rgWishlist 데이터가 없습니다.');
-        }
-        return new Set(payload.rgWishlist.map(String));
     }
-
-    async function modifySteamWishlist(appId, action) {
-        const { pageWindow, sessionId, endpoint } = getWishlistActionContext();
-        const pageFetch = typeof pageWindow.fetch === 'function'
-            ? pageWindow.fetch.bind(pageWindow)
-            : window.fetch.bind(window);
-        const url = endpoint + (action === 'remove' ? 'remove/' : 'add/');
-        const body = new URLSearchParams({ appid: String(appId), sessionid: sessionId }).toString();
-
-        const response = await pageFetch(url, {
-            method: 'POST',
-            credentials: 'same-origin',
-            cache: 'no-store',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-                'Accept': 'application/json, text/plain, */*'
-            },
-            body
-        });
-        const responseText = await response.text();
-        let payload = null;
-        try {
-            payload = responseText ? JSON.parse(responseText) : null;
-        } catch (error) {
-            // Some Steam responses are empty or non-JSON; the authoritative wishlist check below decides success.
-        }
-        if (!response.ok) {
-            throw new Error(payload?.error || 'Steam 찜 목록 변경 요청이 거부되었습니다. (HTTP ' + response.status + ')');
-        }
-        if (payload?.success !== undefined && ![true, 1, '1'].includes(payload.success)) {
-            throw new Error(payload.error || 'Steam 찜 목록 변경 요청이 거부되었습니다.');
-        }
-
-        // HTTP 200 alone is not proof that Steam changed the account data.
-        // Verify the resulting state against Steam's authenticated dynamic store data.
-        const shouldExist = action === 'add';
-        let lastIds = null;
-        for (let attempt = 0; attempt < 4; attempt++) {
-            if (attempt > 0) await delay(400);
-            lastIds = await fetchSteamWishlistIds(pageFetch);
-            const exists = lastIds.has(String(appId));
-            if (exists === shouldExist) return true;
-        }
-
-        const actual = lastIds?.has(String(appId));
-        throw new Error(actual
-            ? 'Steam 계정의 찜 목록에서 게임이 제거되지 않았습니다. 잠시 후 다시 시도하세요.'
-            : 'Steam 계정의 찜 목록에 게임이 추가되지 않았습니다. 잠시 후 다시 시도하세요.');
-    }
-
     async function toggleWishlistState(appId, button) {
         const id = String(appId);
         if (wishlistBusyAppIds.has(id)) return;
@@ -624,7 +567,6 @@ function startRuntime() {
         button.classList.add('is-loading');
         button.classList.remove('is-error');
         const action = wishlistRemovedAppIds.has(id) ? 'add' : 'remove';
-        console.info('[Steam Bokdol Enhancer] Steam 찜 목록 변경 요청:', { appId: id, action });
 
         try {
             await modifySteamWishlist(id, action);
@@ -632,9 +574,8 @@ function startRuntime() {
             else wishlistRemovedAppIds.delete(id);
             updateWishlistToggleButton(button, id);
             button.title = action === 'remove' ? '찜 목록에서 제거했습니다.' : '찜 목록에 다시 추가했습니다.';
-            console.info('[Steam Bokdol Enhancer] Steam 찜 목록 변경 완료:', { appId: id, action });
         } catch (error) {
-            console.error('[Steam Bokdol Enhancer] Steam 찜 목록 변경 실패:', { appId: id, action, error });
+            console.warn('[Steam Bokdol Enhancer] 찜 목록 변경 실패:', error);
             button.classList.add('is-error');
             button.title = error.message || 'Steam 찜 목록 변경에 실패했습니다.';
         } finally {
