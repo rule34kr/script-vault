@@ -313,52 +313,78 @@ export function startRuntime() {
         button.setAttribute('aria-label', removed ? '찜 목록에 다시 추가' : '찜 목록에서 해제');
     }
 
-    function findNativeWishlistRemoveControl(row) {
-        if (!row) return null;
-        const controls = Array.from(row.querySelectorAll('a, button, [role="button"]'));
-        return controls.find(control => {
-            if (control.closest('.sbe-wishlist-grid')) return false;
-            const label = [
-                control.textContent,
-                control.getAttribute('aria-label'),
-                control.getAttribute('title'),
-                control.getAttribute('data-tooltip-text'),
-                control.getAttribute('onclick'),
-                control.getAttribute('href')
-            ].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
-            return /remove from wishlist|remove wishlist|wishlist_remove|removefromwishlist|찜 목록에서 제거|찜 해제|삭제|제거/.test(label);
-        }) || null;
+    function getWishlistActionContext() {
+        const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+        const inlineSource = document.documentElement.innerHTML;
+        const sessionFromSource = inlineSource.match(/(?:var\s+)?g_sessionID\s*=\s*["']([^"']+)["']/)?.[1] || '';
+        const baseFromSource = inlineSource.match(/(?:var\s+)?g_strWishlistBaseURL\s*=\s*["']([^"']+)["']/)?.[1] || '';
+        const sessionId = String(
+            pageWindow.g_sessionID ||
+            window.g_sessionID ||
+            document.querySelector('input[name="sessionid"]')?.value ||
+            document.cookie.match(/(?:^|;\s*)sessionid=([^;]+)/)?.[1] ||
+            sessionFromSource ||
+            ''
+        );
+        let wishlistBase = String(pageWindow.g_strWishlistBaseURL || window.g_strWishlistBaseURL || baseFromSource || '');
+        if (!wishlistBase) {
+            const match = window.location.pathname.match(/^(\/wishlist\/(?:profiles|id)\/[^/]+\/?)/);
+            wishlistBase = match?.[1] || '';
+        }
+        if (wishlistBase && !wishlistBase.endsWith('/')) wishlistBase += '/';
+        if (!sessionId) throw new Error('Steam 세션 정보를 찾지 못했습니다. 찜 목록 페이지를 새로고침한 뒤 다시 시도하세요.');
+        if (!wishlistBase) throw new Error('Steam 찜 목록 주소를 확인하지 못했습니다. 찜 목록 페이지에서 다시 시도하세요.');
+        return { pageWindow, sessionId, endpoint: new URL(wishlistBase, window.location.origin).href };
     }
 
-    const PENDING_NATIVE_WISHLIST_ADD_KEY = 'sbePendingNativeWishlistAdd';
-
-    function consumePendingNativeWishlistAdd() {
-        if (!/^\/app\/\d+\/?$/.test(window.location.pathname)) return;
-        let pending;
+    function modifySteamWishlist(appId, action) {
+        let context;
         try {
-            pending = JSON.parse(window.sessionStorage.getItem(PENDING_NATIVE_WISHLIST_ADD_KEY) || 'null');
+            context = getWishlistActionContext();
         } catch (error) {
-            window.sessionStorage.removeItem(PENDING_NATIVE_WISHLIST_ADD_KEY);
-            return;
+            return Promise.reject(error);
         }
-        const appId = window.location.pathname.match(/^\/app\/(\d+)/)?.[1];
-        if (!pending || String(pending.appId) !== String(appId) || Number(pending.expiresAt) < Date.now()) return;
-        window.sessionStorage.removeItem(PENDING_NATIVE_WISHLIST_ADD_KEY);
+        const { pageWindow, sessionId, endpoint } = context;
+        const url = endpoint + (action === 'remove' ? 'remove/' : 'add/');
+        const data = { appid: String(appId), sessionid: sessionId };
+        const jquery = pageWindow.$J || pageWindow.jQuery;
 
-        const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
-        let attempts = 0;
-        const tryNativeAdd = () => {
-            const nativeButton = document.querySelector('#add_to_wishlist_area > a, #add_to_wishlist_area button');
-            const nativeAddFunction = typeof pageWindow.AddToWishlist === 'function';
-            if (nativeButton && (nativeAddFunction || nativeButton.hasAttribute('onclick'))) {
-                console.info('[Steam Bokdol Enhancer] Steam 기본 찜 추가 버튼 실행:', { appId });
-                nativeButton.click();
-                return;
+        // Steam Wishlist 페이지가 사용하는 동일한 add/remove 엔드포인트와 폼 필드를 사용합니다.
+        if (jquery && typeof jquery.ajax === 'function') {
+            return new Promise((resolve, reject) => {
+                jquery.ajax({
+                    type: 'POST',
+                    url,
+                    data,
+                    dataType: 'json'
+                }).done(response => {
+                    if (response && response.success !== undefined &&
+                        ![true, 1, '1'].includes(response.success)) {
+                        reject(new Error(response.error || 'Steam 찜 목록 변경이 거부되었습니다.'));
+                        return;
+                    }
+                    resolve(true);
+                }).fail((xhr, status, error) => {
+                    reject(new Error(xhr?.responseJSON?.error || error || status || 'Steam 찜 목록 요청에 실패했습니다.'));
+                });
+            });
+        }
+
+        const pageFetch = typeof pageWindow.fetch === 'function' ? pageWindow.fetch.bind(pageWindow) : window.fetch.bind(window);
+        return pageFetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+            body: new URLSearchParams(data).toString()
+        }).then(async response => {
+            const responseText = await response.text();
+            let payload = null;
+            try { payload = responseText ? JSON.parse(responseText) : null; } catch (error) { /* Steam may return an empty success body */ }
+            if (!response.ok || (payload?.success !== undefined && ![true, 1, '1'].includes(payload.success))) {
+                throw new Error(payload?.error || 'Steam 찜 목록 변경에 실패했습니다. (HTTP ' + response.status + ')');
             }
-            if (++attempts < 100) window.setTimeout(tryNativeAdd, 100);
-            else console.warn('[Steam Bokdol Enhancer] Steam 기본 찜 추가 버튼을 찾지 못했습니다:', { appId });
-        };
-        window.setTimeout(tryNativeAdd, 100);
+            return true;
+        });
     }
 
     async function toggleWishlistState(appId, button) {
@@ -369,36 +395,19 @@ export function startRuntime() {
         button.classList.add('is-loading');
         button.classList.remove('is-error');
         const action = wishlistRemovedAppIds.has(id) ? 'add' : 'remove';
-        console.info('[Steam Bokdol Enhancer] Steam 기본 찜 버튼 위임:', { appId: id, action });
+        console.info('[Steam Bokdol Enhancer] Steam 찜 목록 변경 요청:', { appId: id, action });
 
         try {
-            if (action === 'remove') {
-                const row = wishlistRowsByAppId.get(id);
-                const nativeButton = findNativeWishlistRemoveControl(row);
-                if (!nativeButton) {
-                    throw new Error('Steam 기본 찜 해제 버튼을 찾지 못했습니다. 원본 찜 목록이 로드된 뒤 다시 시도하세요.');
-                }
-
-                // Steam의 원본 버튼 이벤트를 그대로 실행하고, 커스텀 카드 데이터는 현재 세션에 유지합니다.
-                wishlistRemovedAppIds.add(id);
-                updateWishlistToggleButton(button, id);
-                button.title = 'Steam 기본 찜 해제 기능을 실행했습니다.';
-                nativeButton.click();
-                console.info('[Steam Bokdol Enhancer] Steam 기본 찜 해제 버튼 클릭 완료:', { appId: id });
-            } else {
-                // 찜 추가 역시 별도 API를 호출하지 않고, 게임 상세 페이지의 Steam 기본 버튼에 위임합니다.
-                window.sessionStorage.setItem(PENDING_NATIVE_WISHLIST_ADD_KEY, JSON.stringify({
-                    appId: id,
-                    expiresAt: Date.now() + 15000
-                }));
-                window.location.assign('/app/' + encodeURIComponent(id) + '/');
-            }
+            await modifySteamWishlist(id, action);
+            if (action === 'remove') wishlistRemovedAppIds.add(id);
+            else wishlistRemovedAppIds.delete(id);
+            updateWishlistToggleButton(button, id);
+            button.title = action === 'remove' ? '찜 목록에서 제거했습니다.' : '찜 목록에 다시 추가했습니다.';
+            console.info('[Steam Bokdol Enhancer] Steam 찜 목록 변경 완료:', { appId: id, action });
         } catch (error) {
-            if (action === 'remove') wishlistRemovedAppIds.delete(id);
-            console.error('[Steam Bokdol Enhancer] Steam 기본 찜 버튼 실행 실패:', { appId: id, action, error });
+            console.error('[Steam Bokdol Enhancer] Steam 찜 목록 변경 실패:', { appId: id, action, error });
             button.classList.add('is-error');
-            button.textContent = '실행 실패';
-            button.title = error.message || 'Steam 기본 찜 버튼 실행에 실패했습니다.';
+            button.title = error.message || 'Steam 찜 목록 변경에 실패했습니다.';
         } finally {
             wishlistBusyAppIds.delete(id);
             button.disabled = false;
@@ -480,16 +489,25 @@ export function startRuntime() {
         name.href = link.href;
         name.textContent = gameName;
 
-        const price = document.createElement('div');
+        const priceLine = document.createElement('div');
+        priceLine.className = 'sbe-wishlist-card-price-line';
+        const price = document.createElement('span');
         price.className = 'sbe-wishlist-card-price';
+        const originalPrice = document.createElement('span');
+        originalPrice.className = 'sbe-wishlist-card-original-price';
         if (metadata.is_free) {
             price.textContent = '무료';
-        } else if (metadata.final_formatted) {
-            price.textContent = metadata.final_formatted;
-            if (Number(metadata.discount_percent) > 0) price.classList.add('discounted');
+        } else if (typeof metadata.final_formatted === 'string' && metadata.final_formatted.trim()) {
+            price.textContent = metadata.final_formatted.trim();
+            if (Number(metadata.discount_percent) > 0 && metadata.initial_formatted) {
+                price.classList.add('discounted');
+                originalPrice.textContent = metadata.initial_formatted;
+            }
         } else {
             price.textContent = '가격 정보 없음';
+            price.classList.add('unknown');
         }
+        priceLine.append(originalPrice, price);
 
         const review = document.createElement('div');
         review.className = 'sbe-wishlist-card-review';
@@ -539,7 +557,7 @@ export function startRuntime() {
             toggleWishlistState(id, toggleButton);
         });
         footer.append(addedDate, toggleButton);
-        body.append(name, price, review, tags, footer);
+        body.append(name, priceLine, review, tags, footer);
         card.append(link, body);
         return card;
     }
