@@ -441,6 +441,9 @@ export function installStyles(GM_addStyle) {
             border-color: rgba(164,208,7,.7); background: rgba(112,145,0,.25); color: #e3f5a5;
         }
         #sbe-wishlist-grid-root .sbe-wishlist-toggle:disabled { opacity: .55; cursor: wait; }
+        #sbe-wishlist-grid-root .sbe-wishlist-toggle.is-error {
+            border-color: rgba(217,121,112,.7); background: rgba(145,48,42,.22); color: #ffaaa2;
+        }
         @media (max-width: 900px) {
             #sbe-wishlist-grid-root { width: calc(100% - 28px); }
             #sbe-wishlist-grid-root .sbe-wishlist-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
