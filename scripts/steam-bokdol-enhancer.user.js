@@ -697,6 +697,12 @@ function startRuntime() {
         updateWishlistToggleButton(toggleButton, id);
         toggleButton.disabled = wishlistBusyAppIds.has(id);
         toggleButton.dataset.wishlistToggle = id;
+        toggleButton.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (toggleButton.disabled) return;
+            toggleWishlistState(id, toggleButton);
+        });
         footer.append(addedDate, toggleButton);
         body.append(name, price, review, tags, footer);
         card.append(link, body);
@@ -795,18 +801,6 @@ function startRuntime() {
 
     function initWishlistGrid() {
         if (!isWishlistPage()) return;
-        if (!wishlistClickHandlerInstalled) {
-            document.addEventListener('click', event => {
-                const path = typeof event.composedPath === 'function' ? event.composedPath() : [event.target];
-                const button = path.find(node => node && typeof node.matches === 'function' && node.matches('#sbe-wishlist-grid-root .sbe-wishlist-toggle'));
-                if (!button || button.disabled) return;
-                event.preventDefault();
-                event.stopPropagation();
-                event.stopImmediatePropagation();
-                toggleWishlistState(button.dataset.wishlistToggle, button);
-            }, true);
-            wishlistClickHandlerInstalled = true;
-        }
         renderWishlistGrid();
         if (wishlistGridObserver) wishlistGridObserver.disconnect();
         wishlistGridObserver = new MutationObserver(records => {
