@@ -333,6 +333,7 @@ export function startRuntime() {
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
                 data,
                 responseType: 'json',
+                withCredentials: true,
                 onload: response => {
                     let payload = response.response;
                     if (typeof payload === 'string') {
