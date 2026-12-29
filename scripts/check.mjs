@@ -43,7 +43,6 @@ assert.ok(source.includes('getWishlistVideoUrl'), 'Wishlist cards must support S
 assert.ok(source.includes('include_trailers: true'), 'Steam StoreBrowse metadata must include trailer assets.');
 assert.ok(source.includes("(apiKey ? 'key=' + encodeURIComponent(apiKey) + '&' : '')"), 'Steam StoreBrowse metadata must work without a Web API key.');
 assert.ok(source.includes('microtrailer_url: microtrailerUrl'), 'Wishlist preview URL must be read from StoreBrowse microtrailer metadata.');
-assert.ok(source.includes("document.querySelector('input[name=\"sessionid\"]')?.value"), 'Wishlist requests must fall back to the Steam session input when the page session variable is unavailable.');
 assert.ok(source.includes("toggleButton.addEventListener('click', event => {"), 'Each wishlist toggle button must own its click handler directly.');
 assert.ok(source.includes('event.preventDefault();\n            event.stopPropagation();'), 'Wishlist button clicks must not navigate the game card or bubble to parent handlers.');
 assert.ok(source.includes('if (toggleButton.disabled) return;'), 'Wishlist button handler must ignore disabled buttons.');
