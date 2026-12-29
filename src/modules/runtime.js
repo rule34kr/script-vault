@@ -350,14 +350,22 @@ export function startRuntime() {
         wishlistBusyAppIds.add(id);
         button.disabled = true;
         button.classList.add('is-loading');
+        button.classList.remove('is-error');
+        button.textContent = '요청 중…';
+        button.title = 'Steam 찜 목록에 변경 요청을 보내는 중입니다.';
         const action = wishlistRemovedAppIds.has(id) ? 'add' : 'remove';
+        console.info('[Steam Bokdol Enhancer] 찜 버튼 클릭 감지:', { appId: id, action });
         try {
             await modifySteamWishlist(id, action);
             if (action === 'remove') wishlistRemovedAppIds.add(id);
             else wishlistRemovedAppIds.delete(id);
             updateWishlistToggleButton(button, id);
+            button.title = action === 'remove' ? '찜 목록에서 해제했습니다.' : '찜 목록에 다시 추가했습니다.';
+            console.info('[Steam Bokdol Enhancer] 찜 목록 변경 성공:', { appId: id, action });
         } catch (error) {
-            console.warn('[Steam Bokdol Enhancer] 찜 목록 변경 실패:', error);
+            console.error('[Steam Bokdol Enhancer] 찜 목록 변경 실패:', { appId: id, action, error });
+            button.classList.add('is-error');
+            button.textContent = '요청 실패';
             button.title = error.message || '찜 목록 변경에 실패했습니다.';
         } finally {
             wishlistBusyAppIds.delete(id);
@@ -495,6 +503,7 @@ export function startRuntime() {
             event.preventDefault();
             event.stopPropagation();
             if (toggleButton.disabled) return;
+            console.info('[Steam Bokdol Enhancer] 찜 버튼 click 이벤트 수신:', id);
             toggleWishlistState(id, toggleButton);
         });
         footer.append(addedDate, toggleButton);
