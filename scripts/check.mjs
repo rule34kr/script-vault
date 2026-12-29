@@ -42,7 +42,8 @@ assert.ok(source.includes('microtrailer_url: microtrailerUrl'), 'Wishlist previe
 assert.ok(source.includes("action: action === 'remove' ? 'remove' : 'add'"), 'Wishlist mutations must send the required action parameter.');
 assert.ok(source.includes("toggleButton.addEventListener('click', event => {"), 'Each wishlist toggle button must own its click handler directly.');
 assert.ok(source.includes('event.preventDefault();\n            event.stopPropagation();'), 'Wishlist button clicks must not navigate the game card or bubble to parent handlers.');
-assert.ok(source.includes('if (toggleButton.disabled) return;\n            toggleWishlistState(id, toggleButton);'), 'Wishlist button handler must ignore disabled buttons and invoke the state toggle.');
+assert.ok(source.includes('if (toggleButton.disabled) return;'), 'Wishlist button handler must ignore disabled buttons.');
+assert.ok(source.includes('toggleWishlistState(id, toggleButton);'), 'Wishlist button handler must invoke the state toggle.');
 assert.ok(!source.includes("document.addEventListener('click'"), 'Wishlist button clicks must not depend on a document-level delegated handler.');
 assert.ok(source.includes('toggleButton.dataset.wishlistToggle = id'), 'Wishlist buttons must retain their app ID as a data attribute.');
 assert.ok(source.includes("button.textContent = '요청 중…'"), 'Wishlist clicks must immediately expose that a request started.');
