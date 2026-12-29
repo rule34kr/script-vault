@@ -40,8 +40,8 @@ assert.ok(source.includes('include_trailers: true'), 'Steam StoreBrowse metadata
 assert.ok(source.includes("(apiKey ? 'key=' + encodeURIComponent(apiKey) + '&' : '')"), 'Steam StoreBrowse metadata must work without a Web API key.');
 assert.ok(source.includes('microtrailer_url: microtrailerUrl'), 'Wishlist preview URL must be read from StoreBrowse microtrailer metadata.');
 assert.ok(source.includes("action: action === 'remove' ? 'remove' : 'add'"), 'Wishlist mutations must send the required action parameter.');
-assert.ok(source.includes('typeof unsafeWindow !== \'undefined\' ? unsafeWindow.g_sessionID'), 'Wishlist requests must read the Steam page-world session ID when available.');
-assert.ok(source.includes("cookie.startsWith('sessionid=')"), 'Wishlist requests must fall back to the Steam sessionid cookie.');
+assert.ok(source.includes('pageWindow.g_sessionID'), 'Wishlist requests must read the Steam page-world session ID when available.');
+assert.ok(source.includes("document.querySelector('input[name=\"sessionid\"]')?.value"), 'Wishlist requests must fall back to the Steam session input when the page session variable is unavailable.');
 assert.ok(source.includes("pageFetch.call(pageWindow, endpoint"), 'Wishlist requests must use the Steam page-world fetch API.');
 assert.ok(source.includes("credentials: 'same-origin'"), 'Wishlist requests must send same-origin Steam login cookies.');
 assert.ok(source.includes('responseBody: responsePreview'), 'Wishlist failures must log the HTTP response body for diagnosis.');
