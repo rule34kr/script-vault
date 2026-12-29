@@ -11,7 +11,7 @@ const distribution = readFileSync(resolve(root, 'scripts/steam-bokdol-enhancer.u
 assert.equal(source, distribution, 'Built userscript must match the complete ESM source graph.');
 assert.ok(source.includes('function installStyles(GM_addStyle)'), 'Styles must be isolated in their own ESM module.');
 assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
-assert.match(source, /^\/\/ @version\s+5.47\s*$/m, 'Expected release version 5.47.');
+assert.match(source, /^\/\/ @version\s+5.48\s*$/m, 'Expected release version 5.48.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
 assert.ok(source.includes('startRuntime();'), 'The bundled ESM runtime must be started.');
 assert.equal((source.match(/GM_xmlhttpRequest\(\{/g) || []).length, 1, 'Only the Steam metadata transport should use GM_xmlhttpRequest; wishlist actions must use page-world fetch.');
