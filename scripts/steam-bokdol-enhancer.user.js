@@ -520,8 +520,16 @@ function startRuntime() {
     }
 
     function modifySteamWishlist(appId, action) {
-        const sessionId = String(window.g_sessionID || document.querySelector('input[name="sessionid"]')?.value || '');
-        if (!sessionId) return Promise.reject(new Error('Steam 세션 정보를 찾을 수 없습니다. 로그인 상태를 확인하세요.'));
+        // Steam의 페이지 전역 변수는 userscript 격리 영역에서 보이지 않을 수 있으므로
+        // page world와 DOM input, sessionid 쿠키를 순서대로 확인합니다.
+        const pageSessionId = typeof unsafeWindow !== 'undefined' ? unsafeWindow.g_sessionID : '';
+        const inputSessionId = document.querySelector('input[name="sessionid"]')?.value || '';
+        const cookieSessionId = document.cookie.split(';')
+            .map(cookie => cookie.trim())
+            .find(cookie => cookie.startsWith('sessionid='))
+            ?.slice('sessionid='.length) || '';
+        const sessionId = String(pageSessionId || window.g_sessionID || inputSessionId || cookieSessionId || '').trim();
+        if (!sessionId) return Promise.reject(new Error('Steam 세션 정보를 찾을 수 없습니다. 페이지 전역 변수, 입력 필드 및 쿠키에서 세션 정보를 찾지 못했습니다. Steam 로그인 상태를 확인하세요.'));
         if (typeof GM_xmlhttpRequest !== 'function') return Promise.reject(new Error('GM_xmlhttpRequest 권한이 없습니다.'));
         const data = new URLSearchParams({ sessionid: sessionId, appid: String(appId), action: action === 'remove' ? 'remove' : 'add' }).toString();
         return new Promise((resolve, reject) => {
