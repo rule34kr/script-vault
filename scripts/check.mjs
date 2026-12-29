@@ -11,7 +11,7 @@ const distribution = readFileSync(resolve(root, 'scripts/steam-bokdol-enhancer.u
 assert.equal(source, distribution, 'Built userscript must match the complete ESM source graph.');
 assert.ok(source.includes('function installStyles(GM_addStyle)'), 'Styles must be isolated in their own ESM module.');
 assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
-assert.match(source, /^\/\/ @version\s+5.46\s*$/m, 'Expected release version 5.46.');
+assert.match(source, /^\/\/ @version\s+5.47\s*$/m, 'Expected release version 5.47.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
 assert.ok(source.includes('startRuntime();'), 'The bundled ESM runtime must be started.');
 assert.equal((source.match(/GM_xmlhttpRequest\(\{/g) || []).length, 2, 'Steam API transport and wishlist actions should use the shared request permission.');
@@ -42,6 +42,7 @@ assert.ok(source.includes('microtrailer_url: microtrailerUrl'), 'Wishlist previe
 assert.ok(source.includes("action: action === 'remove' ? 'remove' : 'add'"), 'Wishlist mutations must send the required action parameter.');
 assert.ok(source.includes('typeof unsafeWindow !== \'undefined\' ? unsafeWindow.g_sessionID'), 'Wishlist requests must read the Steam page-world session ID when available.');
 assert.ok(source.includes("cookie.startsWith('sessionid=')"), 'Wishlist requests must fall back to the Steam sessionid cookie.');
+assert.ok(source.includes('withCredentials: true'), 'Wishlist requests must include Steam login cookies.');
 assert.ok(source.includes("toggleButton.addEventListener('click', event => {"), 'Each wishlist toggle button must own its click handler directly.');
 assert.ok(source.includes('event.preventDefault();\n            event.stopPropagation();'), 'Wishlist button clicks must not navigate the game card or bubble to parent handlers.');
 assert.ok(source.includes('if (toggleButton.disabled) return;'), 'Wishlist button handler must ignore disabled buttons.');
