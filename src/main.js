@@ -3,6 +3,7 @@ import { isValidGameName, containsHangul } from './modules/game-name-utils.js';
 import { getPurchasePrice, readNamedMetadataList, getBasicInfoLists, getRawStoreTags, getReleaseTimestamp, getPlatformFlags, getReviewSummary } from './modules/metadata-utils.js';
 import { startRuntime } from './modules/runtime.js';
 import { createWishlistController } from './modules/wishlist-controller.js';
+import { createHighlightController } from './modules/highlight-controller.js';
 import { createWishlistState } from './modules/wishlist-state.js';
 import { getWishlistRows, getWishlistAppId, getWishlistNativeInfo, findNativeWishlistRemoveControl } from './modules/wishlist-dom.js';
 import { installHighlightMutationObserver } from './modules/highlight-mutation-observer.js';

@@ -61,7 +61,7 @@ assert.ok(source.includes("include_trailers: true"), 'StoreBrowse requests must 
 assert.ok(source.includes('metadata.final_formatted'), 'Wishlist prices must come from Korean Steam API metadata.');
 
 const entry = readFileSync(resolve(root, 'src/main.js'), 'utf8');
-for (const moduleName of ['steam-transport', 'game-name-utils', 'metadata-utils', 'highlight-mutation-observer', 'styles', 'backup-data', 'metadata-record', 'game-library-query', 'wishlist-state', 'wishlist-dom', 'wishlist-controller', 'runtime']) {
+for (const moduleName of ['steam-transport', 'game-name-utils', 'metadata-utils', 'highlight-mutation-observer', 'styles', 'backup-data', 'metadata-record', 'game-library-query', 'wishlist-state', 'wishlist-dom', 'wishlist-controller', 'highlight-controller', 'runtime']) {
   assert.ok(entry.includes('./modules/' + moduleName + '.js'), 'Missing ESM import: ' + moduleName);
 }
 const runtime = readFileSync(resolve(root, 'src/modules/runtime.js'), 'utf8');
@@ -75,3 +75,5 @@ assert.ok(source.includes('margin-top: auto; padding-top: 3px;'), 'Wishlist foot
 assert.ok(!source.includes('sbe-wishlist-count'), 'Wishlist heading and item count must be omitted.');
 
 assert.ok(source.includes("getWishlistRows(document)"), 'Wishlist DOM adapters must be part of the generated bundle.');
+
+assert.ok(source.includes('createHighlightController({'), 'Runtime must use the isolated highlight controller.');

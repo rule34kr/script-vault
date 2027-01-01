@@ -319,3 +319,26 @@ assert.equal(wishlistControllerA.isWishlistPage(), false);
 assert.equal(typeof wishlistControllerA.initWishlistGrid, 'function');
 assert.equal(typeof wishlistControllerA.consumePendingNativeWishlistAdd, 'function');
 assert.notEqual(wishlistControllerA, wishlistControllerB, 'Each runtime must own a separate wishlist controller.');
+
+
+// Highlight controller applies marked state and delegates status-button actions.
+import { createHighlightController } from '../src/modules/highlight-controller.js';
+let toggledAppId = '';
+let statusCreated = 0;
+const fakeClassList = { values: new Set(), toggle(name, enabled) { if (enabled) this.values.add(name); else this.values.delete(name); } };
+const fakeRow = {
+  classList: fakeClassList,
+  getAttribute: name => name === 'data-ds-appid' ? '42' : null,
+  querySelectorAll: () => [],
+  querySelector: () => null
+};
+const fakeBody = { classList: { contains: () => false } };
+const fakeDoc = { body: fakeBody, querySelectorAll: () => [fakeRow], getElementById: () => null };
+const highlightController = createHighlightController({
+  document: fakeDoc, window: { location: { pathname: '/' } }, highlightedGames: { '42': true },
+  ensureTopNavMenu() {}, toggleGame(id) { toggledAppId = id; },
+  createGameStatusButton() { statusCreated++; return { button: { id: '', classList: { toggle() {}, }, }, }; }
+});
+highlightController.applyHighlights();
+assert.equal(fakeClassList.values.has('manual-highlight'), true, 'Marked games must receive the highlight class.');
+assert.equal(typeof highlightController.applyHighlights, 'function');
