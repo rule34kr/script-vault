@@ -4135,7 +4135,7 @@ function createGameLibraryController({
 
     function editCrackedGameName(appId, nameElement) {
         if (nameElement.querySelector('input')) return;
-        const metadata = gameMetadataCache[appId] || {};
+        const metadata = getGameMetadataCache()[appId] || {};
         const originalName = getSafeGameName(metadata, appId, false);
         const input = document.createElement('input');
         input.type = 'text';
@@ -4170,7 +4170,7 @@ function createGameLibraryController({
         if (dateElement.querySelector('input')) return;
         const input = document.createElement('input');
         input.type = 'text';
-        input.value = GameLibrary.formatCrackedAddedDate(gameAddedAt[appId]).replace(/\D/g, '');
+        input.value = gameLibrary.formatCrackedAddedDate(gameAddedAt[appId]).replace(/\D/g, '');
         input.placeholder = 'YYYYMMDD';
         input.setAttribute('aria-label', '복돌일 편집');
         input.style.cssText = 'width:100%;box-sizing:border-box;font:inherit;color:inherit;background:transparent;border:none;outline:none;box-shadow:none;padding:2px 4px;';
@@ -4190,13 +4190,13 @@ function createGameLibraryController({
                 if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return;
                 gameAddedAt[appId] = date.getTime();
                 persistGameAddedAt();
-                dateElement.textContent = GameLibrary.formatCrackedAddedDate(gameAddedAt[appId]);
-                if (crackedViewState.sort === 'added-desc' || crackedViewState.sort === 'added-asc') {
-                    GameLibrary.applyCrackedGameViewState(getMarkedAppIds());
+                dateElement.textContent = gameLibrary.formatCrackedAddedDate(gameAddedAt[appId]);
+                if (getCrackedViewState().sort === 'added-desc' || getCrackedViewState().sort === 'added-asc') {
+                    gameLibrary.applyCrackedGameViewState(getMarkedAppIds());
                 }
             } else if (event.key === 'Escape') {
                 event.preventDefault();
-                dateElement.textContent = GameLibrary.formatCrackedAddedDate(gameAddedAt[appId]);
+                dateElement.textContent = gameLibrary.formatCrackedAddedDate(gameAddedAt[appId]);
             }
         });
     }
@@ -4225,7 +4225,7 @@ function createGameLibraryController({
         fallback.className = 'cracked-game-image-fallback';
         fallback.textContent = 'Steam 메타데이터 불러오는 중...';
         imageWrap.append(fallback, image);
-        ImageLoader.setGameCardImage(image, fallback, appId, data);
+        imageLoader.setGameCardImage(image, fallback, appId, data);
         imageLink.appendChild(imageWrap);
 
         const info = document.createElement('div');
@@ -4251,7 +4251,7 @@ function createGameLibraryController({
 
         const actions = document.createElement('div');
         actions.className = 'cracked-game-actions';
-        const status = GameLibrary.createGameStatusButton(
+        const status = gameLibrary.createGameStatusButton(
             appId,
             'btnv6_blue_hoverfade btn_medium btn_buy_custom cracked-game-status-button',
             true
@@ -4259,7 +4259,7 @@ function createGameLibraryController({
         actions.appendChild(status.button);
 
         const addedDate = document.createElement('div');
-        addedDate.textContent = GameLibrary.formatCrackedAddedDate(gameAddedAt[String(appId)]);
+        addedDate.textContent = gameLibrary.formatCrackedAddedDate(gameAddedAt[String(appId)]);
         addedDate.style.cssText = 'padding:5px 0 6px;color:#8fa6b8;font-size:10px;line-height:1.2;cursor:context-menu;';
         addedDate.addEventListener('contextmenu', event => {
             event.preventDefault();
