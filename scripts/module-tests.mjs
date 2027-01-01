@@ -257,4 +257,44 @@ wishlistState.removedAppIds.add('10');
 assert.equal(wishlistState.sessionAppIds.has('10'), true);
 assert.equal(createWishlistState().sessionAppIds.has('10'), false, 'Wishlist state must not leak between runtime instances.');
 
-process.stdout.write('ESM unit tests passed: name validation, Hangul detection, game-library query/sort, metadata parsing, backup compatibility, transport retry, and DOM observer behavior.\n');
+process.stdout.write('ESM unit tests passed: name validation, Hangul detection, game-library query/sort, metadata parsing, backup compatibility, transport retry, mutation observer, and wishlist DOM adapters.\n');
+
+
+// Wishlist DOM adapters: current Steam layout, legacy fallback, IDs, dates, and native delete control.
+import { getWishlistRows, getWishlistAppId, getWishlistNativeInfo, findNativeWishlistRemoveControl } from '../src/modules/wishlist-dom.js';
+const modernRow = {
+  querySelector: selector => selector === '.as-note[data-appid]' ? { getAttribute: () => '570' } : null,
+  querySelectorAll: () => []
+};
+const legacyRow = {
+  dataset: { appId: '730' },
+  getAttribute: name => name === 'data-appid' ? '731' : null,
+  querySelector: () => null,
+  querySelectorAll: () => []
+};
+let selectorCalls = [];
+const fakeDocument = {
+  querySelectorAll(selector) {
+    selectorCalls.push(selector);
+    if (selector === '[data-rfd-draggable-id^="WishlistItem-"]') return [modernRow];
+    if (selector === '#wishlist_ctn .wishlist_row[data-app-id], #wishlist_ctn .wishlist_row[data-appid]') return [legacyRow];
+    return [];
+  }
+};
+assert.deepEqual(getWishlistRows(fakeDocument), [modernRow], 'Modern Steam wishlist rows take precedence when present.');
+assert.deepEqual(selectorCalls, ['[data-rfd-draggable-id^="WishlistItem-"]']);
+assert.deepEqual(getWishlistRows({ querySelectorAll: selector => selector.includes('#wishlist_ctn') ? [legacyRow] : [] }), [legacyRow],
+  'Legacy wishlist rows remain supported when modern rows are absent.');
+assert.equal(getWishlistAppId(modernRow), '570', 'Modern app IDs come from Steam note data.');
+assert.equal(getWishlistAppId(legacyRow), '730', 'Legacy app IDs prefer the appId dataset field.');
+assert.equal(getWishlistAppId({ dataset: {}, getAttribute: name => name === 'data-appid' ? 'bad-id' : null, querySelector: () => null }), '',
+  'Invalid app IDs must be ignored.');
+const dateLabel = { children: [], textContent: '찜한 날짜: 2026년 1월 1일' };
+assert.deepEqual(getWishlistNativeInfo({ querySelectorAll: () => [dateLabel] }), { addedDate: '2026년 1월 1일' });
+assert.deepEqual(getWishlistNativeInfo(null), { addedDate: '' });
+const nativeDelete = { closest: selector => selector === '.sbe-wishlist-grid' ? null : undefined, querySelector: () => ({ textContent: '삭제' }) };
+const customDelete = { closest: selector => selector === '.sbe-wishlist-grid' ? {} : null, querySelector: () => ({ textContent: '삭제' }) };
+const unrelatedButton = { closest: () => null, querySelector: () => ({ textContent: '편집' }) };
+assert.equal(findNativeWishlistRemoveControl({ querySelectorAll: () => [customDelete, unrelatedButton, nativeDelete] }), nativeDelete,
+  'Only Steam native delete controls may be invoked.');
+assert.equal(findNativeWishlistRemoveControl(null), null);
