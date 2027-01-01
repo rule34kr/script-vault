@@ -397,3 +397,21 @@ assert.equal(typeof backupManager.openBackupPanel,'function');
 assert.equal(typeof backupManager.restoreCloudBackup,'function');
 assert.equal(typeof backupManager.downloadLocalBackup,'function');
 assert.equal(typeof backupManager.restoreLocalBackup,'function');
+
+
+// Feature style modules retain all source CSS rules and stable cascade positions.
+import { baseStyleChunks } from '../src/modules/styles-base.js';
+import { navigationStyleChunks } from '../src/modules/styles-navigation.js';
+import { highlightStyleChunks } from '../src/modules/styles-highlight.js';
+import { wishlistStyleChunks } from '../src/modules/styles-wishlist.js';
+import { gameLibraryStyleChunks } from '../src/modules/styles-game-library.js';
+import { settingsStyleChunks } from '../src/modules/styles-settings.js';
+import { backupStyleChunks } from '../src/modules/styles-backup.js';
+const featureStyleChunks = [baseStyleChunks, navigationStyleChunks, highlightStyleChunks, wishlistStyleChunks, gameLibraryStyleChunks, settingsStyleChunks, backupStyleChunks].flat();
+assert.equal(featureStyleChunks.length, 179, 'Every original CSS rule must be assigned to exactly one feature module.');
+assert.equal(new Set(featureStyleChunks.map(chunk => chunk.order)).size, featureStyleChunks.length, 'Every CSS rule must retain a unique source-order position.');
+const orderedFeatureStyles = featureStyleChunks.slice().sort((a, b) => a.order - b.order);
+assert.deepEqual(orderedFeatureStyles.map(chunk => chunk.order), Array.from({ length: 179 }, (_, index) => index));
+for (const [chunks, selector] of [[highlightStyleChunks, '.manual-highlight'], [navigationStyleChunks, '#global_header'], [wishlistStyleChunks, '#sbe-wishlist-grid-root'], [gameLibraryStyleChunks, '#cracked_games_page'], [settingsStyleChunks, '.cracked-api-key-dialog'], [backupStyleChunks, '#cracked_backup_overlay']]) {
+  assert.ok(chunks.some(chunk => chunk.css.includes(selector)), 'Expected selector in feature style group: ' + selector);
+}

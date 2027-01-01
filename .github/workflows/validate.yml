@@ -37,6 +37,13 @@ jobs:
           test -f src/modules/game-name-utils.js
           test -f src/modules/metadata-utils.js
           test -f src/modules/styles.js
+          test -f src/modules/styles-base.js
+          test -f src/modules/styles-navigation.js
+          test -f src/modules/styles-highlight.js
+          test -f src/modules/styles-wishlist.js
+          test -f src/modules/styles-game-library.js
+          test -f src/modules/styles-settings.js
+          test -f src/modules/styles-backup.js
           test -f src/modules/backup-data.js
           test -f src/modules/metadata-record.js
           test -f src/modules/game-library-query.js
@@ -55,6 +62,13 @@ jobs:
           node --check src/modules/game-name-utils.js
           node --check src/modules/metadata-utils.js
           node --check src/modules/styles.js
+          node --check src/modules/styles-base.js
+          node --check src/modules/styles-navigation.js
+          node --check src/modules/styles-highlight.js
+          node --check src/modules/styles-wishlist.js
+          node --check src/modules/styles-game-library.js
+          node --check src/modules/styles-settings.js
+          node --check src/modules/styles-backup.js
           node --check src/modules/backup-data.js
           node --check src/modules/metadata-record.js
           node --check src/modules/game-library-query.js

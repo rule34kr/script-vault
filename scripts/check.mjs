@@ -10,6 +10,10 @@ const distribution = readFileSync(resolve(root, 'scripts/steam-bokdol-enhancer.u
 
 assert.equal(source, distribution, 'Built userscript must match the complete ESM source graph.');
 assert.ok(source.includes('function installStyles(GM_addStyle)'), 'Styles must be isolated in their own ESM module.');
+assert.ok(source.includes('chunks.map(chunk => chunk.css).join'), 'Feature styles must be installed in their original cascade order.');
+for (const selector of ['.manual-highlight', '.highlight-check-btn', '#global_header', '#sbe-wishlist-grid-root', '#cracked_games_page', '#cracked_backup_overlay', '.cracked-api-key-dialog']) {
+  assert.ok(source.includes(selector), 'Feature style selector must remain in the generated bundle: ' + selector);
+}
 assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
 assert.match(source, /^\/\/ @version\s+5.54\s*$/m, 'Expected release version 5.54.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
@@ -61,7 +65,7 @@ assert.ok(source.includes("include_trailers: true"), 'StoreBrowse requests must 
 assert.ok(source.includes('metadata.final_formatted'), 'Wishlist prices must come from Korean Steam API metadata.');
 
 const entry = readFileSync(resolve(root, 'src/main.js'), 'utf8');
-for (const moduleName of ['steam-transport', 'game-name-utils', 'metadata-utils', 'highlight-mutation-observer', 'styles', 'backup-data', 'metadata-record', 'game-library-query', 'game-library-controller', 'cracked-view-settings', 'backup-manager', 'image-loader', 'wishlist-state', 'wishlist-dom', 'wishlist-controller', 'highlight-controller', 'runtime']) {
+for (const moduleName of ['steam-transport', 'styles-base', 'styles-navigation', 'styles-highlight', 'styles-wishlist', 'styles-game-library', 'styles-settings', 'styles-backup', 'game-name-utils', 'metadata-utils', 'highlight-mutation-observer', 'styles', 'backup-data', 'metadata-record', 'game-library-query', 'game-library-controller', 'cracked-view-settings', 'backup-manager', 'image-loader', 'wishlist-state', 'wishlist-dom', 'wishlist-controller', 'highlight-controller', 'runtime']) {
   assert.ok(entry.includes('./modules/' + moduleName + '.js'), 'Missing ESM import: ' + moduleName);
 }
 const runtime = readFileSync(resolve(root, 'src/modules/runtime.js'), 'utf8');

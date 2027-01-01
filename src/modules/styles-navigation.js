@@ -1,0 +1,2 @@
+// navigation feature styles.
+export const navigationStyleChunks = [{"order":18,"css":"/* 4. 복돌 체크 게임 모음 페이지 */\n        body.cracked-games-view{\n            background: #1b2838 !important;\n            overflow: hidden !important;\n        }"},{"order":19,"css":"body.cracked-games-view #global_header{\n            position: relative !important;\n            z-index: 10001 !important;\n        }"}];
