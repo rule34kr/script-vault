@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { containsHangul, isValidGameName } from '../src/modules/game-name-utils.js';
+import { createWishlistState } from '../src/modules/wishlist-state.js';
 import { createGameLibraryQueryTools } from '../src/modules/game-library-query.js';
 import { createMetadataRecordTools } from '../src/modules/metadata-record.js';
 import { createBackupDataTools } from '../src/modules/backup-data.js';
@@ -241,5 +242,19 @@ try {
   if (originalNode === undefined) delete globalThis.Node;
   else globalThis.Node = originalNode;
 }
+
+
+// Wishlist session state factory: each runtime gets isolated collections.
+const wishlistState = createWishlistState();
+assert.ok(wishlistState.sessionAppIds instanceof Set);
+assert.ok(wishlistState.rowsByAppId instanceof Map);
+assert.ok(wishlistState.addedDates instanceof Map);
+assert.ok(wishlistState.removedAppIds instanceof Set);
+assert.ok(wishlistState.busyAppIds instanceof Set);
+assert.ok(wishlistState.movieCache instanceof Map);
+wishlistState.sessionAppIds.add('10');
+wishlistState.removedAppIds.add('10');
+assert.equal(wishlistState.sessionAppIds.has('10'), true);
+assert.equal(createWishlistState().sessionAppIds.has('10'), false, 'Wishlist state must not leak between runtime instances.');
 
 process.stdout.write('ESM unit tests passed: name validation, Hangul detection, game-library query/sort, metadata parsing, backup compatibility, transport retry, and DOM observer behavior.\n');

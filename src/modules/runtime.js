@@ -252,12 +252,14 @@ export function startRuntime() {
     let wishlistGridRenderTimer = null;
     let wishlistGridBusy = false;
     let wishlistClickHandlerInstalled = false;
-    const wishlistSessionAppIds = new Set();
-    const wishlistRowsByAppId = new Map();
-    const wishlistAddedDates = new Map();
-    const wishlistRemovedAppIds = new Set();
-    const wishlistBusyAppIds = new Set();
-    const wishlistMovieCache = new Map();
+    const {
+        sessionAppIds: wishlistSessionAppIds,
+        rowsByAppId: wishlistRowsByAppId,
+        addedDates: wishlistAddedDates,
+        removedAppIds: wishlistRemovedAppIds,
+        busyAppIds: wishlistBusyAppIds,
+        movieCache: wishlistMovieCache
+    } = createWishlistState();
 
     function isWishlistPage() {
         return window.location.pathname.startsWith('/wishlist/');
