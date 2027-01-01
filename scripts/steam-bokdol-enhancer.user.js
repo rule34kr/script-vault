@@ -2,7 +2,7 @@
 // @name         Steam Bokdol Enhancer
 // @name:ko      스팀 복돌 인핸서
 // @namespace    https://github.com/rule34kr/script-vault
-// @version      5.55
+// @version      5.56
 // @updateURL    https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @downloadURL  https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @description     Enhances the Steam Store with interactive game highlighting and a dedicated library for managing marked games. Browse your collection with search, sorting, filters, tag selection, and franchise grouping. Retrieve game details, prices, images, release dates, platforms, developers, and review scores through the Steam Web API. Includes local and cloud backup, restore, and automatic backup support.
@@ -1302,7 +1302,7 @@ function startRuntime() {
         getGameMetadataCache: () => gameMetadataCache, getSafeGameName,
         customGameNames, persistCustomGameNames, gameAddedAt, persistGameAddedAt,
         getCrackedViewState: () => crackedViewState, getMarkedAppIds,
-        gameLibrary: GameLibrary, getSteamApiKey, imageLoader: ImageLoader
+        gameLibrary: GameLibrary, getSteamApiKey, imageLoader: ImageLoader, updateGamePrice
     });
     function showCrackedGamesPage() {
         if (!document.body) return;
@@ -2752,7 +2752,7 @@ function createGameLibraryController({
     document, highlightedGames, pendingUnmarkGames, togglePendingUnmark, toggleGame,
     getGameMetadataCache, getSafeGameName, customGameNames, persistCustomGameNames,
     gameAddedAt, persistGameAddedAt, getCrackedViewState, getMarkedAppIds,
-    gameLibrary, getSteamApiKey, imageLoader
+    gameLibrary, getSteamApiKey, imageLoader, updateGamePrice
 }) {
     function createGameStatusButton(appId, className, deferUnmarkUntilRefresh = false) {
         const button = document.createElement('a');
