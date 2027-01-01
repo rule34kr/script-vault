@@ -333,7 +333,7 @@ const fakeRow = {
   querySelector: () => null
 };
 const fakeBody = { classList: { contains: name => name === 'app_details_page' } };
-const fakeDoc = { body: fakeBody, querySelectorAll: () => [fakeRow], getElementById: () => null };
+const fakeDoc = { body: fakeBody, querySelectorAll: () => [fakeRow], querySelector: () => null, getElementById: () => null };
 const highlightController = createHighlightController({
   document: fakeDoc, window: { location: { pathname: '/' } }, highlightedGames: { '42': true },
   ensureTopNavMenu() {}, toggleGame(id) { toggledAppId = id; },
