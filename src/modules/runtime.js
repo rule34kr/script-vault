@@ -1046,7 +1046,7 @@ export function startRuntime() {
         getGameMetadataCache: () => gameMetadataCache, getSafeGameName,
         customGameNames, persistCustomGameNames, gameAddedAt, persistGameAddedAt,
         getCrackedViewState: () => crackedViewState, getMarkedAppIds,
-        gameLibrary: GameLibrary, getSteamApiKey, imageLoader: ImageLoader
+        gameLibrary: GameLibrary, getSteamApiKey, imageLoader: ImageLoader, updateGamePrice
     });
     function showCrackedGamesPage() {
         if (!document.body) return;

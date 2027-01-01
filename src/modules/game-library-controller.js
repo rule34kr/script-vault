@@ -3,7 +3,7 @@ export function createGameLibraryController({
     document, highlightedGames, pendingUnmarkGames, togglePendingUnmark, toggleGame,
     getGameMetadataCache, getSafeGameName, customGameNames, persistCustomGameNames,
     gameAddedAt, persistGameAddedAt, getCrackedViewState, getMarkedAppIds,
-    gameLibrary, getSteamApiKey, imageLoader
+    gameLibrary, getSteamApiKey, imageLoader, updateGamePrice
 }) {
     function createGameStatusButton(appId, className, deferUnmarkUntilRefresh = false) {
         const button = document.createElement('a');

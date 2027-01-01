@@ -15,7 +15,7 @@ for (const selector of ['.manual-highlight', '.highlight-check-btn', '#global_he
   assert.ok(source.includes(selector), 'Feature style selector must remain in the generated bundle: ' + selector);
 }
 assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
-assert.match(source, /^\/\/ @version\s+5.55\s*$/m, 'Expected release version 5.55.');
+assert.match(source, /^\/\/ @version\s+5.56\s*$/m, 'Expected release version 5.56.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
 assert.ok(source.includes('startRuntime();'), 'The bundled ESM runtime must be started.');
 assert.equal(source.split('GM_xmlhttpRequest({').length - 1, 1, 'Only metadata requests use GM_xmlhttpRequest; wishlist actions use native Steam controls.');
@@ -35,6 +35,7 @@ assert.ok(source.includes('collectAffectedGameRows(records)'), 'Mutation observe
 assert.ok(source.includes('scheduleApplyHighlights(collectAffectedGameRows(records))'), 'Mutation observer must schedule targeted row updates.');
 assert.ok(source.includes('createImageLoader({'), 'Image-loader API must remain available through its factory.');
 assert.ok(source.includes('const GameLibrary = Object.freeze({'), 'Game-library API must remain available.');
+assert.ok(source.includes('imageLoader, updateGamePrice'), 'Game-library card rendering must receive its price renderer dependency.');
 assert.ok(source.includes('const BackupManager = createBackupManager({'), 'Backup API must remain available through its manager factory.');
 assert.ok(source.includes('createPayload: data => buildBackupData(data, gameAddedAt)'), 'Backup payloads must include separately stored game-added timestamps.');
 assert.ok(source.includes("const fullScanRequired = !rows.length && document.body.classList.contains('app_details_page')"), 'App detail pages must retain the purchase-button recovery scan.');
