@@ -1,5 +1,3 @@
-import { getWishlistRows, getWishlistAppId, getWishlistNativeInfo, findNativeWishlistRemoveControl } from './wishlist-dom.js';
-
 // All stateful Steam-page behavior runs in one ESM-owned lexical scope.
 // Pure helpers are imported by src/main.js and bundled into the same userscript IIFE.
 export function startRuntime() {
