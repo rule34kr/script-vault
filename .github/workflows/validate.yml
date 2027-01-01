@@ -51,6 +51,7 @@ jobs:
           test -f src/modules/backup-manager.js
           test -f src/modules/cracked-view-settings.js
           test -f src/modules/game-library-controller.js
+          test -f src/modules/game-state-store.js
           test -f src/modules/wishlist-state.js
           test -f src/modules/wishlist-dom.js
           test -f src/modules/wishlist-controller.js
@@ -76,6 +77,7 @@ jobs:
           node --check src/modules/backup-manager.js
           node --check src/modules/cracked-view-settings.js
           node --check src/modules/game-library-controller.js
+          node --check src/modules/game-state-store.js
           node --check src/modules/wishlist-state.js
           node --check src/modules/wishlist-dom.js
           node --check src/modules/wishlist-controller.js

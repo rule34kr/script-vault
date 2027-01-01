@@ -5,16 +5,17 @@ export function startRuntime() {
 
     installStyles(GM_addStyle);
 
+    const gameStateStore = createGameStateStore({ getValue: GM_getValue, setValue: GM_setValue });
+
 
     if (window.location.href.includes('/app/')) {
         document.body.classList.add('app_details_page');
     }
 
-    let highlightedGames = GM_getValue("highlightedGames", {});
-    const GAME_ADDED_AT_STORAGE_KEY = 'crackedGameAddedAt';
+    let highlightedGames = gameStateStore.loadHighlightedGames();
     const BACKUP_ADDED_AT_PROPERTY = '__crackedGameAddedAt';
     const BACKUP_CUSTOM_NAMES_PROPERTY = '__crackedGameCustomNames';
-    let gameAddedAt = GM_getValue(GAME_ADDED_AT_STORAGE_KEY, {});
+    let gameAddedAt = gameStateStore.loadGameAddedAt();
     if (!gameAddedAt || typeof gameAddedAt !== 'object' || Array.isArray(gameAddedAt)) {
         gameAddedAt = {};
     } else {
@@ -37,10 +38,9 @@ export function startRuntime() {
             }
         });
         delete highlightedGames[BACKUP_ADDED_AT_PROPERTY];
-        GM_setValue('highlightedGames', highlightedGames);
+        gameStateStore.saveHighlightedGames(highlightedGames);
     }
-    const PENDING_UNMARK_STORAGE_KEY = 'pendingCrackedGameUnmarks';
-    const storedPendingUnmarks = GM_getValue(PENDING_UNMARK_STORAGE_KEY, {});
+    const storedPendingUnmarks = gameStateStore.loadPendingUnmarks();
     let pendingUnmarkGames = {};
     if (storedPendingUnmarks && typeof storedPendingUnmarks === 'object' && !Array.isArray(storedPendingUnmarks)) {
         Object.keys(storedPendingUnmarks).forEach(appId => {
@@ -56,11 +56,11 @@ export function startRuntime() {
             delete highlightedGames[appId];
             delete gameAddedAt[appId];
         });
-        GM_setValue('highlightedGames', highlightedGames);
-        GM_setValue(GAME_ADDED_AT_STORAGE_KEY, gameAddedAt);
+        gameStateStore.saveHighlightedGames(highlightedGames);
+        gameStateStore.saveGameAddedAt(gameAddedAt);
         pendingUnmarkGames = {};
     }
-    GM_setValue(PENDING_UNMARK_STORAGE_KEY, pendingUnmarkGames);
+    gameStateStore.savePendingUnmarks(pendingUnmarkGames);
 
     // v5.23 이하 데이터에는 추가 시각이 없으므로, 기존 게임 전체에 동일한 마이그레이션 시각을 부여합니다.
     const currentMarkedIds = Object.keys(highlightedGames || {}).filter(appId =>
@@ -82,10 +82,10 @@ export function startRuntime() {
         });
         addedAtStorageChanged = true;
     }
-    if (addedAtStorageChanged) GM_setValue(GAME_ADDED_AT_STORAGE_KEY, gameAddedAt);
+    if (addedAtStorageChanged) gameStateStore.saveGameAddedAt(gameAddedAt);
 
     function persistGameAddedAt() {
-        GM_setValue(GAME_ADDED_AT_STORAGE_KEY, gameAddedAt);
+        gameStateStore.saveGameAddedAt(gameAddedAt);
     }
 
     const BACKUP_FILE_NAME = "steam_highlighted_games.json";
@@ -93,15 +93,10 @@ export function startRuntime() {
     const CRACKED_PAGE_HASH = '#cracked-games';
     const CRACKED_PAGE_URL = `${window.location.origin}/${CRACKED_PAGE_HASH}`;
     let crackedPageRenderToken = 0;
-    const STEAM_API_KEY_STORAGE_KEY = 'steamWebApiKey';
-    const STEAM_METADATA_CACHE_KEY = 'steamBrowseMetadataCache';
-    const CUSTOM_GAME_NAMES_STORAGE_KEY = 'crackedGameCustomNames';
-    const STEAM_METADATA_CACHE_VERSION = 6;
+        const STEAM_METADATA_CACHE_VERSION = 6;
     const STEAM_METADATA_CACHE_TTL = 6 * 60 * 60 * 1000;
     const STEAM_METADATA_BATCH_SIZE = 20;
-    const STEAM_TAG_NAME_CACHE_KEY = 'steamStoreTagNameCache';
-    const CRACKED_VIEW_SETTINGS_KEY = 'crackedGamesViewSettings';
-    const STEAM_TAGS_PER_GAME = 20;
+        const STEAM_TAGS_PER_GAME = 20;
     const STEAM_TAG_LOOKUP_BATCH_SIZE = 100;
     const CRACKED_TAG_CLOUD_LIMIT = 20;
     const GENRE_TAG_ALIASES = Object.freeze([
@@ -139,13 +134,13 @@ export function startRuntime() {
     ]);
     const SCRIPT_OWNED_MUTATION_SELECTOR = '#cracked_games_page, #cracked_backup_overlay, #cracked_highlighter_nav, .highlight-check-btn, #manual_buy_btn';
     const HIGHLIGHT_APPLY_DEBOUNCE_MS = 200;
-    let gameMetadataCache = GM_getValue(STEAM_METADATA_CACHE_KEY, {});
+    let gameMetadataCache = gameStateStore.loadMetadataCache();
     if (!gameMetadataCache || typeof gameMetadataCache !== 'object' || Array.isArray(gameMetadataCache)) {
         gameMetadataCache = {};
     }
 
     // 사용자 지정 게임명은 API 메타데이터 캐시와 분리해 보관합니다.
-    let customGameNames = GM_getValue(CUSTOM_GAME_NAMES_STORAGE_KEY, {});
+    let customGameNames = gameStateStore.loadCustomGameNames();
     if (!customGameNames || typeof customGameNames !== 'object' || Array.isArray(customGameNames)) {
         customGameNames = {};
     }
@@ -176,20 +171,20 @@ export function startRuntime() {
         customGameNamesChanged = true;
     });
     if (customGameNamesChanged) {
-        GM_setValue(CUSTOM_GAME_NAMES_STORAGE_KEY, customGameNames);
-        GM_setValue(STEAM_METADATA_CACHE_KEY, gameMetadataCache);
+        gameStateStore.saveCustomGameNames(customGameNames);
+        gameStateStore.saveMetadataCache(gameMetadataCache);
     }
 
     function persistCustomGameNames() {
-        GM_setValue(CUSTOM_GAME_NAMES_STORAGE_KEY, customGameNames);
+        gameStateStore.saveCustomGameNames(customGameNames);
     }
 
     let steamMetadataStatus = '';
-    let steamTagNameCache = GM_getValue(STEAM_TAG_NAME_CACHE_KEY, {});
+    let steamTagNameCache = gameStateStore.loadTagNameCache();
     if (!steamTagNameCache || typeof steamTagNameCache !== 'object' || Array.isArray(steamTagNameCache)) {
         steamTagNameCache = {};
     }
-    let crackedViewState = loadCrackedViewSettings(GM_getValue(CRACKED_VIEW_SETTINGS_KEY, {}));
+    let crackedViewState = loadCrackedViewSettings(gameStateStore.loadCrackedViewSettings());
     let crackedGameCardMap = new Map();
 
     // Steam 상단 메뉴의 Support 항목 바로 옆에 한국어 '복돌' 메뉴 추가
@@ -283,8 +278,7 @@ export function startRuntime() {
     }
 
     function getSteamApiKey() {
-        const value = GM_getValue(STEAM_API_KEY_STORAGE_KEY, '');
-        return typeof value === 'string' ? value.trim() : '';
+        return gameStateStore.getSteamApiKey();
     }
 
     function getSafeGameName(metadata, appId, includeCustomName = true) {
@@ -418,7 +412,7 @@ export function startRuntime() {
                 }
             }
         }
-        GM_setValue(STEAM_TAG_NAME_CACHE_KEY, steamTagNameCache);
+        gameStateStore.saveTagNameCache(steamTagNameCache);
     }
 
     function isMetadataFresh(metadata) {
@@ -431,7 +425,7 @@ export function startRuntime() {
     }
 
     function saveMetadataCache() {
-        GM_setValue(STEAM_METADATA_CACHE_KEY, gameMetadataCache);
+        gameStateStore.saveMetadataCache(gameMetadataCache);
     }
 
     async function fetchMetadataBatch(appIds) {
@@ -503,7 +497,7 @@ export function startRuntime() {
     }
 
     function persistCrackedViewSettings() {
-        persistCrackedViewSettingsValue(GM_setValue, CRACKED_VIEW_SETTINGS_KEY, crackedViewState);
+        gameStateStore.saveCrackedViewSettings(crackedViewState);
     }
 
     function createToolbarSelect(className, defaultLabel, options) {
@@ -1142,7 +1136,7 @@ export function startRuntime() {
     const applyHighlights = highlightController.applyHighlights;
 
     function persistPendingUnmarks() {
-        GM_setValue(PENDING_UNMARK_STORAGE_KEY, pendingUnmarkGames);
+        gameStateStore.savePendingUnmarks(pendingUnmarkGames);
     }
 
     function togglePendingUnmark(appId) {
@@ -1174,8 +1168,8 @@ export function startRuntime() {
             }
         });
         pendingUnmarkGames = {};
-        GM_setValue(PENDING_UNMARK_STORAGE_KEY, pendingUnmarkGames);
-        if (changed) GM_setValue('highlightedGames', highlightedGames);
+        gameStateStore.savePendingUnmarks(pendingUnmarkGames);
+        if (changed) gameStateStore.saveHighlightedGames(highlightedGames);
         if (timestampsChanged) persistGameAddedAt();
         return changed;
     }
@@ -1197,7 +1191,7 @@ export function startRuntime() {
             // 재추가할 때마다 기존 시각을 재사용하지 않고 새 시각을 기록합니다.
             gameAddedAt[id] = Date.now();
         }
-        GM_setValue("highlightedGames", highlightedGames);
+        gameStateStore.saveHighlightedGames(highlightedGames);
         persistGameAddedAt();
         applyHighlights();
         if (isCrackedGamesPage()) showCrackedGamesPage();
@@ -1246,8 +1240,8 @@ export function startRuntime() {
 
         persistCustomGameNames();
         pendingUnmarkGames = {};
-        GM_setValue(PENDING_UNMARK_STORAGE_KEY, pendingUnmarkGames);
-        GM_setValue('highlightedGames', highlightedGames);
+        gameStateStore.savePendingUnmarks(pendingUnmarkGames);
+        gameStateStore.saveHighlightedGames(highlightedGames);
         persistGameAddedAt();
     }
 
@@ -1268,10 +1262,10 @@ export function startRuntime() {
         setValue: GM_setValue, backupFileName: BACKUP_FILE_NAME, autoBackupInterval: AUTO_BACKUP_INTERVAL,
         createSnapshot: getBackupGameData, createPayload: data => buildBackupData(data, gameAddedAt),
         serialize: serializeGameData, restore: applyImportedBackupData, getSteamApiKey,
-        saveSteamApiKey: value => GM_setValue(STEAM_API_KEY_STORAGE_KEY, value),
+        saveSteamApiKey: value => gameStateStore.saveSteamApiKey(value),
         clearMetadataCache: () => {
             gameMetadataCache = {};
-            GM_setValue(STEAM_METADATA_CACHE_KEY, {});
+            gameStateStore.saveMetadataCache({});
             steamMetadataStatus = '';
         },
         testSteamApiKey: async () => {

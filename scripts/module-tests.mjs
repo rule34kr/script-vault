@@ -415,3 +415,41 @@ assert.ok(orderedFeatureStyles.every((chunk, index) => index === 0 || orderedFea
 for (const [chunks, selector] of [[highlightStyleChunks, '.manual-highlight'], [navigationStyleChunks, '#global_header'], [wishlistStyleChunks, '#sbe-wishlist-grid-root'], [gameLibraryStyleChunks, '#cracked_games_page'], [settingsStyleChunks, '.cracked-api-key-dialog'], [backupStyleChunks, '#cracked_backup_overlay']]) {
   assert.ok(chunks.some(chunk => chunk.css.includes(selector)), 'Expected selector in feature style group: ' + selector);
 }
+
+
+// Game state store centralizes legacy keys without changing stored value shapes.
+import { createGameStateStore } from '../src/modules/game-state-store.js';
+const gameStateValues = new Map([
+  ['highlightedGames', { '570': true }], ['crackedGameAddedAt', { '570': 1700000000000 }],
+  ['pendingCrackedGameUnmarks', { '730': true }], ['steamBrowseMetadataCache', { '570': { nameEn: 'Dota 2' } }],
+  ['crackedGameCustomNames', { '570': 'Dota Custom' }], ['steamStoreTagNameCache', { '1': { name: 'Action' } }],
+  ['crackedGamesViewSettings', { sort: 'name-asc' }], ['steamWebApiKey', '  api-key  ']
+]);
+const gameStateWrites = [];
+const gameStateStore = createGameStateStore({
+  getValue(key, fallback) { return gameStateValues.has(key) ? gameStateValues.get(key) : fallback; },
+  setValue(key, value) { gameStateWrites.push([key, value]); gameStateValues.set(key, value); }
+});
+assert.deepEqual(gameStateStore.loadHighlightedGames(), { '570': true });
+assert.deepEqual(gameStateStore.loadGameAddedAt(), { '570': 1700000000000 });
+assert.deepEqual(gameStateStore.loadPendingUnmarks(), { '730': true });
+assert.deepEqual(gameStateStore.loadMetadataCache(), { '570': { nameEn: 'Dota 2' } });
+assert.deepEqual(gameStateStore.loadCustomGameNames(), { '570': 'Dota Custom' });
+assert.deepEqual(gameStateStore.loadTagNameCache(), { '1': { name: 'Action' } });
+assert.deepEqual(gameStateStore.loadCrackedViewSettings(), { sort: 'name-asc' });
+assert.equal(gameStateStore.getSteamApiKey(), 'api-key');
+const nextGames = { '570': true, '730': true };
+const nextAddedAt = { '570': 1700000000000, '730': 1700000001000 };
+gameStateStore.saveHighlightedGames(nextGames);
+gameStateStore.saveGameAddedAt(nextAddedAt);
+gameStateStore.savePendingUnmarks({});
+gameStateStore.saveCustomGameNames({ '570': 'Dota Custom' });
+gameStateStore.saveMetadataCache({});
+gameStateStore.saveTagNameCache({});
+gameStateStore.saveCrackedViewSettings({ sort: 'added-desc' });
+gameStateStore.saveSteamApiKey('new-key');
+assert.deepEqual(gameStateWrites.map(([key]) => key), ['highlightedGames', 'crackedGameAddedAt', 'pendingCrackedGameUnmarks', 'crackedGameCustomNames', 'steamBrowseMetadataCache', 'steamStoreTagNameCache', 'crackedGamesViewSettings', 'steamWebApiKey']);
+assert.equal(gameStateValues.get('highlightedGames'), nextGames);
+assert.equal(gameStateValues.get('crackedGameAddedAt'), nextAddedAt);
+assert.equal(gameStateStore.getSteamApiKey(), 'new-key');
+assert.equal(createGameStateStore({ getValue: (_key, fallback) => fallback, setValue() {} }).getSteamApiKey(), '');

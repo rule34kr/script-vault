@@ -1,6 +1,7 @@
 import { delay, requestSteamJson } from './modules/steam-transport.js';
 import { isValidGameName, containsHangul } from './modules/game-name-utils.js';
 import { getPurchasePrice, readNamedMetadataList, getBasicInfoLists, getRawStoreTags, getReleaseTimestamp, getPlatformFlags, getReviewSummary } from './modules/metadata-utils.js';
+import { createGameStateStore } from './modules/game-state-store.js';
 import { startRuntime } from './modules/runtime.js';
 import { createWishlistController } from './modules/wishlist-controller.js';
 import { createHighlightController } from './modules/highlight-controller.js';
@@ -21,4 +22,4 @@ import { createMetadataRecordTools } from './modules/metadata-record.js';
 import { createGameLibraryQueryTools } from './modules/game-library-query.js';
 import { createGameLibraryController } from './modules/game-library-controller.js';
 import { createImageLoader } from './modules/image-loader.js';
-import { loadCrackedViewSettings, persistCrackedViewSettingsValue } from './modules/cracked-view-settings.js';
+import { loadCrackedViewSettings } from './modules/cracked-view-settings.js';
