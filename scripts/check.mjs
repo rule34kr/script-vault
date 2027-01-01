@@ -61,7 +61,7 @@ assert.ok(source.includes("include_trailers: true"), 'StoreBrowse requests must 
 assert.ok(source.includes('metadata.final_formatted'), 'Wishlist prices must come from Korean Steam API metadata.');
 
 const entry = readFileSync(resolve(root, 'src/main.js'), 'utf8');
-for (const moduleName of ['steam-transport', 'game-name-utils', 'metadata-utils', 'highlight-mutation-observer', 'styles', 'backup-data', 'metadata-record', 'game-library-query', 'game-library-controller', 'wishlist-state', 'wishlist-dom', 'wishlist-controller', 'highlight-controller', 'runtime']) {
+for (const moduleName of ['steam-transport', 'game-name-utils', 'metadata-utils', 'highlight-mutation-observer', 'styles', 'backup-data', 'metadata-record', 'game-library-query', 'game-library-controller', 'cracked-view-settings', 'image-loader', 'wishlist-state', 'wishlist-dom', 'wishlist-controller', 'highlight-controller', 'runtime']) {
   assert.ok(entry.includes('./modules/' + moduleName + '.js'), 'Missing ESM import: ' + moduleName);
 }
 const runtime = readFileSync(resolve(root, 'src/modules/runtime.js'), 'utf8');
@@ -78,3 +78,10 @@ assert.ok(source.includes("getWishlistRows(document)"), 'Wishlist DOM adapters m
 
 assert.ok(source.includes('createHighlightController({'), 'Runtime must use the isolated highlight controller.');
 assert.ok(source.includes('createGameLibraryController({'), 'Runtime must use the isolated game-library controller.');
+
+const imageLoader = readFileSync(resolve(root, 'src/modules/image-loader.js'), 'utf8');
+const viewSettings = readFileSync(resolve(root, 'src/modules/cracked-view-settings.js'), 'utf8');
+assert.ok(runtime.includes('createImageLoader({'), 'Runtime must use the isolated image loader.');
+assert.ok(runtime.includes('loadCrackedViewSettings(GM_getValue('), 'Runtime must restore settings through the settings module.');
+assert.ok(imageLoader.includes('MAX_CONCURRENT_CRACKED_IMAGE_LOADS = 4'), 'Image loader must preserve the bounded request queue.');
+assert.ok(viewSettings.includes('selectedTags.slice(0, 20)'), 'Settings persistence must retain the tag selection limit.');

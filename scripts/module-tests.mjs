@@ -342,3 +342,31 @@ const highlightController = createHighlightController({
 highlightController.applyHighlights();
 assert.equal(fakeClassList.values.has('manual-highlight'), true, 'Marked games must receive the highlight class.');
 assert.equal(typeof highlightController.applyHighlights, 'function');
+
+
+// Cracked-library view settings validation and persistence.
+import { loadCrackedViewSettings, persistCrackedViewSettingsValue } from '../src/modules/cracked-view-settings.js';
+const defaultViewSettings = loadCrackedViewSettings(null);
+assert.equal(defaultViewSettings.sort, 'added-desc');
+assert.equal(defaultViewSettings.price, 'all');
+assert.deepEqual(defaultViewSettings.selectedTags, []);
+const restoredViewSettings = loadCrackedViewSettings({ sort: 'name-asc', sortVersion: 2, selectedTags: [1, '2', ...Array.from({ length: 25 }, (_, i) => i + 3)], groupByFranchise: true });
+assert.equal(restoredViewSettings.sort, 'name-asc');
+assert.equal(restoredViewSettings.groupByFranchise, true);
+assert.equal(restoredViewSettings.selectedTags.length, 20);
+assert.equal(loadCrackedViewSettings({ sort: 'name-asc', sortVersion: 1 }).sort, 'added-desc');
+let savedSettings = null;
+persistCrackedViewSettingsValue((key, value) => { savedSettings = { key, value }; }, 'view-key', restoredViewSettings);
+assert.equal(savedSettings.key, 'view-key');
+assert.equal(savedSettings.value.sortVersion, 2);
+assert.equal(savedSettings.value.selectedTags.length, 20);
+
+// Image loader factory keeps queue state isolated per runtime instance.
+import { createImageLoader } from '../src/modules/image-loader.js';
+const imageLoaderWindow = { clearTimeout() {}, setTimeout() { return 1; } };
+const imageLoaderDeps = { window: imageLoaderWindow, getSteamApiKey: () => 'key', storeItemImageAssetKeys: ['header'], storeImageCdnHosts: ['https://shared.fastly.steamstatic.com/store_item_assets/'], legacyImageFiles: ['header.jpg'], legacyImageCdnHosts: ['https://cdn.akamai.steamstatic.com/steam/apps/'] };
+const imageLoaderA = createImageLoader(imageLoaderDeps);
+const imageLoaderB = createImageLoader(imageLoaderDeps);
+assert.notEqual(imageLoaderA, imageLoaderB);
+assert.deepEqual(imageLoaderA.getGameImageCandidates('10', { header_image: 'https://example.com/header.jpg' }), ['https://example.com/header.jpg', 'https://cdn.akamai.steamstatic.com/steam/apps/10/header.jpg']);
+assert.equal(imageLoaderA.hasStoreImageAssets({ assets: { header: 'header.jpg', asset_url_format: 'https://example.com/${FILENAME}' } }), true);

@@ -40,6 +40,8 @@ jobs:
           test -f src/modules/backup-data.js
           test -f src/modules/metadata-record.js
           test -f src/modules/game-library-query.js
+          test -f src/modules/image-loader.js
+          test -f src/modules/cracked-view-settings.js
           test -f src/modules/game-library-controller.js
           test -f src/modules/wishlist-state.js
           test -f src/modules/wishlist-dom.js
@@ -55,6 +57,8 @@ jobs:
           node --check src/modules/backup-data.js
           node --check src/modules/metadata-record.js
           node --check src/modules/game-library-query.js
+          node --check src/modules/image-loader.js
+          node --check src/modules/cracked-view-settings.js
           node --check src/modules/game-library-controller.js
           node --check src/modules/wishlist-state.js
           node --check src/modules/wishlist-dom.js

@@ -12,3 +12,5 @@ import { createBackupDataTools } from './modules/backup-data.js';
 import { createMetadataRecordTools } from './modules/metadata-record.js';
 import { createGameLibraryQueryTools } from './modules/game-library-query.js';
 import { createGameLibraryController } from './modules/game-library-controller.js';
+import { createImageLoader } from './modules/image-loader.js';
+import { loadCrackedViewSettings, persistCrackedViewSettingsValue } from './modules/cracked-view-settings.js';
