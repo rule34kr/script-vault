@@ -96,6 +96,12 @@ function createRequestDeduplicator() {
     };
 }
 
+
+// Normalize Steam app IDs before batching or deduplicating metadata requests.
+function normalizeSteamAppIds(appIds) {
+    return [...new Set((appIds || []).map(String).filter(appId => /^\d+$/.test(appId)))];
+}
+
 // Bundled from src/modules/game-name-utils.js
 // Pure game-name validation helpers; no Steam or browser state is accessed.
 function isValidGameName(value, appId) {
@@ -683,7 +689,7 @@ function startRuntime() {
     const deduplicateMetadataBatch = createRequestDeduplicator();
 
     async function fetchMetadataBatch(appIds) {
-        const ids = [...new Set((appIds || []).map(String).filter(appId => /^\\d+$/.test(appId)))];
+        const ids = normalizeSteamAppIds(appIds);
         if (!ids.length) return [];
         const key = ids.slice().sort().join(',');
         return deduplicateMetadataBatch(key, () => fetchMetadataBatchInternal(ids));
