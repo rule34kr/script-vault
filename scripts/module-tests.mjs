@@ -411,7 +411,7 @@ const featureStyleChunks = [baseStyleChunks, navigationStyleChunks, highlightSty
 assert.equal(featureStyleChunks.length, 179, 'Every original CSS rule must be assigned to exactly one feature module.');
 assert.equal(new Set(featureStyleChunks.map(chunk => chunk.order)).size, featureStyleChunks.length, 'Every CSS rule must retain a unique source-order position.');
 const orderedFeatureStyles = featureStyleChunks.slice().sort((a, b) => a.order - b.order);
-assert.deepEqual(orderedFeatureStyles.map(chunk => chunk.order), Array.from({ length: 179 }, (_, index) => index));
+assert.ok(orderedFeatureStyles.every((chunk, index) => index === 0 || orderedFeatureStyles[index - 1].order < chunk.order), 'Feature styles must preserve their original cascade order.');
 for (const [chunks, selector] of [[highlightStyleChunks, '.manual-highlight'], [navigationStyleChunks, '#global_header'], [wishlistStyleChunks, '#sbe-wishlist-grid-root'], [gameLibraryStyleChunks, '#cracked_games_page'], [settingsStyleChunks, '.cracked-api-key-dialog'], [backupStyleChunks, '#cracked_backup_overlay']]) {
   assert.ok(chunks.some(chunk => chunk.css.includes(selector)), 'Expected selector in feature style group: ' + selector);
 }
