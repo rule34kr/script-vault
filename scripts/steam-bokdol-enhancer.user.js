@@ -79,6 +79,23 @@ function requestSteamJson({
     });
 }
 
+
+// Share concurrent requests for the same logical resource; failed requests are evicted for retry.
+function createRequestDeduplicator() {
+    const inFlight = new Map();
+    return (key, createRequest) => {
+        const normalizedKey = String(key);
+        if (inFlight.has(normalizedKey)) return inFlight.get(normalizedKey);
+        const request = Promise.resolve().then(createRequest);
+        inFlight.set(normalizedKey, request);
+        const clear = () => {
+            if (inFlight.get(normalizedKey) === request) inFlight.delete(normalizedKey);
+        };
+        request.then(clear, clear);
+        return request;
+    };
+}
+
 // Bundled from src/modules/game-name-utils.js
 // Pure game-name validation helpers; no Steam or browser state is accessed.
 function isValidGameName(value, appId) {
@@ -593,6 +610,8 @@ function startRuntime() {
         });
     }
 
+    const deduplicateTagNameBatch = createRequestDeduplicator();
+
     async function fetchLocalizedTagNames(tagIds) {
         const uniqueIds = [...new Set((tagIds || []).map(String).filter(id => /^\d+$/.test(id)))];
         const missingIds = uniqueIds.filter(id => {
@@ -604,7 +623,7 @@ function startRuntime() {
         for (let index = 0; index < missingIds.length; index += STEAM_TAG_LOOKUP_BATCH_SIZE) {
             const batch = missingIds.slice(index, index + STEAM_TAG_LOOKUP_BATCH_SIZE);
             try {
-                const localized = await steamLocalizedTagNamesRequest(batch, 'koreana', 1);
+                const localized = await deduplicateTagNameBatch('koreana:' + batch.slice().sort().join(','), () => steamLocalizedTagNamesRequest(batch, 'koreana', 1));
                 localized.forEach(tag => {
                     const id = String(tag.tagid || '');
                     if (!/^\d+$/.test(id)) return;
@@ -628,7 +647,7 @@ function startRuntime() {
             for (let index = 0; index < stillMissing.length; index += STEAM_TAG_LOOKUP_BATCH_SIZE) {
                 const batch = stillMissing.slice(index, index + STEAM_TAG_LOOKUP_BATCH_SIZE);
                 try {
-                    const english = await steamLocalizedTagNamesRequest(batch, 'english', 1);
+                    const english = await deduplicateTagNameBatch('english:' + batch.slice().sort().join(','), () => steamLocalizedTagNamesRequest(batch, 'english', 1));
                     english.forEach(tag => {
                         const id = String(tag.tagid || '');
                         if (!/^\d+$/.test(id)) return;
@@ -661,7 +680,16 @@ function startRuntime() {
         gameStateStore.saveMetadataCache(gameMetadataCache);
     }
 
+    const deduplicateMetadataBatch = createRequestDeduplicator();
+
     async function fetchMetadataBatch(appIds) {
+        const ids = [...new Set((appIds || []).map(String).filter(appId => /^\\d+$/.test(appId)))];
+        if (!ids.length) return [];
+        const key = ids.slice().sort().join(',');
+        return deduplicateMetadataBatch(key, () => fetchMetadataBatchInternal(ids));
+    }
+
+    async function fetchMetadataBatchInternal(appIds) {
         const koreanItems = await steamWebApiRequest(appIds, 'koreana');
         const koreanById = indexStoreItemsByAppId(koreanItems);
         const fallbackIds = appIds.filter(appId => {
