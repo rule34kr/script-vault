@@ -68,3 +68,9 @@ export function createRequestDeduplicator() {
         return request;
     };
 }
+
+
+// Normalize Steam app IDs before batching or deduplicating metadata requests.
+export function normalizeSteamAppIds(appIds) {
+    return [...new Set((appIds || []).map(String).filter(appId => /^\d+$/.test(appId)))];
+}

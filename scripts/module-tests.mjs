@@ -5,7 +5,7 @@ import { createWishlistController } from '../src/modules/wishlist-controller.js'
 import { createGameLibraryQueryTools } from '../src/modules/game-library-query.js';
 import { createMetadataRecordTools } from '../src/modules/metadata-record.js';
 import { createBackupDataTools } from '../src/modules/backup-data.js';
-import { requestSteamJson, createRequestDeduplicator } from '../src/modules/steam-transport.js';
+import { requestSteamJson, createRequestDeduplicator, normalizeSteamAppIds } from '../src/modules/steam-transport.js';
 import { getPurchasePrice, getBasicInfoLists, getRawStoreTags, getReleaseTimestamp, getPlatformFlags, getReviewSummary } from '../src/modules/metadata-utils.js';
 
 assert.equal(isValidGameName('Valid title', 570), true);
@@ -476,3 +476,10 @@ assert.equal(await deduplicateRequest('app:570', async () => { deduplicatedCallC
 await assert.rejects(deduplicateRequest('app:730', async () => { throw new Error('temporary failure'); }), /temporary failure/);
 assert.equal(await deduplicateRequest('app:730', async () => 'retry succeeded'), 'retry succeeded', 'Rejected requests must be evicted so callers can retry.');
 assert.equal(deduplicatedCallCount, 2);
+
+
+// Steam metadata IDs are normalized, validated, and deduplicated before requests.
+assert.deepEqual(normalizeSteamAppIds([570, '570', 'bad-id', '', 730, null, undefined]), ['570', '730']);
+assert.deepEqual(normalizeSteamAppIds([]), []);
+assert.deepEqual(normalizeSteamAppIds(null), []);
+assert.deepEqual(normalizeSteamAppIds(['001', '1', '1a', '-1']), ['001', '1']);

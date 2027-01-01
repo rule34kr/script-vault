@@ -433,7 +433,7 @@ export function startRuntime() {
     const deduplicateMetadataBatch = createRequestDeduplicator();
 
     async function fetchMetadataBatch(appIds) {
-        const ids = [...new Set((appIds || []).map(String).filter(appId => /^\\d+$/.test(appId)))];
+        const ids = normalizeSteamAppIds(appIds);
         if (!ids.length) return [];
         const key = ids.slice().sort().join(',');
         return deduplicateMetadataBatch(key, () => fetchMetadataBatchInternal(ids));
