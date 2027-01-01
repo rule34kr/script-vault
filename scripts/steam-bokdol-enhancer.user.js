@@ -459,12 +459,14 @@ function startRuntime() {
     let wishlistGridRenderTimer = null;
     let wishlistGridBusy = false;
     let wishlistClickHandlerInstalled = false;
-    const wishlistSessionAppIds = new Set();
-    const wishlistRowsByAppId = new Map();
-    const wishlistAddedDates = new Map();
-    const wishlistRemovedAppIds = new Set();
-    const wishlistBusyAppIds = new Set();
-    const wishlistMovieCache = new Map();
+    const {
+        sessionAppIds: wishlistSessionAppIds,
+        rowsByAppId: wishlistRowsByAppId,
+        addedDates: wishlistAddedDates,
+        removedAppIds: wishlistRemovedAppIds,
+        busyAppIds: wishlistBusyAppIds,
+        movieCache: wishlistMovieCache
+    } = createWishlistState();
 
     function isWishlistPage() {
         return window.location.pathname.startsWith('/wishlist/');
@@ -2792,6 +2794,20 @@ function startRuntime() {
         debounceMs: HIGHLIGHT_APPLY_DEBOUNCE_MS,
         ownedSelector: SCRIPT_OWNED_MUTATION_SELECTOR
     });
+}
+
+// Bundled from src/modules/wishlist-state.js
+// Per-runtime mutable collections for the wishlist feature.
+// Keeping these together makes the session lifecycle explicit without changing storage behavior.
+function createWishlistState() {
+    return {
+        sessionAppIds: new Set(),
+        rowsByAppId: new Map(),
+        addedDates: new Map(),
+        removedAppIds: new Set(),
+        busyAppIds: new Set(),
+        movieCache: new Map()
+    };
 }
 
 // Bundled from src/modules/highlight-mutation-observer.js
