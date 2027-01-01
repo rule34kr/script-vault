@@ -472,28 +472,6 @@ function startRuntime() {
         return window.location.pathname.startsWith('/wishlist/');
     }
 
-    function getWishlistRows() {
-        const modernRows = Array.from(document.querySelectorAll('[data-rfd-draggable-id^="WishlistItem-"]'))
-            .filter(item => item.querySelector('.as-note[data-appid]'));
-        if (modernRows.length) return modernRows;
-        return Array.from(document.querySelectorAll('#wishlist_ctn .wishlist_row[data-app-id], #wishlist_ctn .wishlist_row[data-appid]'));
-    }
-
-    function getWishlistAppId(row) {
-        const note = row && row.querySelector('.as-note[data-appid]');
-        const value = note?.getAttribute('data-appid')
-            || (row && (row.dataset.appId || row.dataset.appid || row.getAttribute('data-app-id') || row.getAttribute('data-appid')));
-        return /^\d+$/.test(String(value || '')) ? String(value) : '';
-    }
-
-    function getWishlistNativeInfo(row) {
-        const addedDateLabel = Array.from(row?.querySelectorAll('*') || [])
-            .find(element => element.children.length === 0 && element.textContent.trim().startsWith('찜한 날짜:'));
-        return {
-            addedDate: addedDateLabel?.textContent.replace('찜한 날짜:', '').trim() || ''
-        };
-    }
-
     function getWishlistVideoUrl(appId) {
         const id = String(appId);
         const cached = wishlistMovieCache.get(id);
@@ -520,16 +498,6 @@ function startRuntime() {
         button.classList.toggle('is-removed', removed);
         button.setAttribute('aria-pressed', removed ? 'false' : 'true');
         button.setAttribute('aria-label', removed ? '찜 목록에 다시 추가' : '찜 목록에서 해제');
-    }
-
-    function findNativeWishlistRemoveControl(row) {
-        if (!row) return null;
-        return Array.from(row.querySelectorAll('button[class~="p0Gsr94HawQ-"].Focusable'))
-            .find(control => {
-                if (control.closest('.sbe-wishlist-grid')) return false;
-                const label = control.querySelector('span.MqFcMoKfvAw-');
-                return label?.textContent.trim() === '삭제';
-            }) || null;
     }
 
     const PENDING_NATIVE_WISHLIST_ADD_KEY = 'sbePendingNativeWishlistAdd';
@@ -2808,6 +2776,35 @@ function createWishlistState() {
         busyAppIds: new Set(),
         movieCache: new Map()
     };
+}
+
+// Bundled from src/modules/wishlist-dom.js
+// DOM adapters for Steam's current and legacy wishlist layouts.
+function getWishlistRows(document) {
+    const modernRows = Array.from(document.querySelectorAll('[data-rfd-draggable-id^="WishlistItem-"]'))
+        .filter(item => item.querySelector('.as-note[data-appid]'));
+    if (modernRows.length) return modernRows;
+    return Array.from(document.querySelectorAll('#wishlist_ctn .wishlist_row[data-app-id], #wishlist_ctn .wishlist_row[data-appid]'));
+}
+function getWishlistAppId(row) {
+    const note = row && row.querySelector('.as-note[data-appid]');
+    const value = note?.getAttribute('data-appid')
+        || (row && (row.dataset.appId || row.dataset.appid || row.getAttribute('data-app-id') || row.getAttribute('data-appid')));
+    return /^\d+$/.test(String(value || '')) ? String(value) : '';
+}
+function getWishlistNativeInfo(row) {
+    const addedDateLabel = Array.from(row?.querySelectorAll('*') || [])
+        .find(element => element.children.length === 0 && element.textContent.trim().startsWith('찜한 날짜:'));
+    return { addedDate: addedDateLabel?.textContent.replace('찜한 날짜:', '').trim() || '' };
+}
+function findNativeWishlistRemoveControl(row) {
+    if (!row) return null;
+    return Array.from(row.querySelectorAll('button[class~="p0Gsr94HawQ-"].Focusable'))
+        .find(control => {
+            if (control.closest('.sbe-wishlist-grid')) return false;
+            const label = control.querySelector('span.MqFcMoKfvAw-');
+            return label?.textContent.trim() === '삭제';
+        }) || null;
 }
 
 // Bundled from src/modules/highlight-mutation-observer.js
