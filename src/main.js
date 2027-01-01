@@ -9,6 +9,7 @@ import { getWishlistRows, getWishlistAppId, getWishlistNativeInfo, findNativeWis
 import { installHighlightMutationObserver } from './modules/highlight-mutation-observer.js';
 import { installStyles } from './modules/styles.js';
 import { createBackupDataTools } from './modules/backup-data.js';
+import { createBackupManager } from './modules/backup-manager.js';
 import { createMetadataRecordTools } from './modules/metadata-record.js';
 import { createGameLibraryQueryTools } from './modules/game-library-query.js';
 import { createGameLibraryController } from './modules/game-library-controller.js';

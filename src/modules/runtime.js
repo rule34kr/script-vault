@@ -92,7 +92,6 @@ export function startRuntime() {
     const AUTO_BACKUP_INTERVAL = 6 * 60 * 60 * 1000; // 6시간
     const CRACKED_PAGE_HASH = '#cracked-games';
     const CRACKED_PAGE_URL = `${window.location.origin}/${CRACKED_PAGE_HASH}`;
-    let autoBackupInProgress = false;
     let crackedPageRenderToken = 0;
     const STEAM_API_KEY_STORAGE_KEY = 'steamWebApiKey';
     const STEAM_METADATA_CACHE_KEY = 'steamBrowseMetadataCache';
@@ -1181,20 +1180,6 @@ export function startRuntime() {
         return changed;
     }
 
-    function getBackupGameData() {
-        const snapshot = { ...(highlightedGames || {}) };
-        Object.keys(pendingUnmarkGames).forEach(appId => delete snapshot[appId]);
-        const customNames = {};
-        Object.keys(snapshot).forEach(appId => {
-            const customName = customGameNames[appId];
-            if (typeof customName === 'string' && customName.trim()) {
-                customNames[appId] = customName.trim();
-            }
-        });
-        snapshot[BACKUP_CUSTOM_NAMES_PROPERTY] = customNames;
-        return snapshot;
-    }
-
     function toggleGame(appId) {
         const id = String(appId);
         if (!/^\d+$/.test(id)) return;
@@ -1266,401 +1251,38 @@ export function startRuntime() {
         persistGameAddedAt();
     }
 
-    // 백업·복원 기능의 외부 진입점을 한 객체로 모읍니다.
-    // 내부 정규화 함수는 기존 구현을 유지해 구버전 JSON 호환성을 보존합니다.
-    const BackupManager = Object.freeze({
-        createSnapshot: getBackupGameData,
-        // Include dates from their separate userscript storage record in every backup.
-        createPayload: data => buildBackupData(data, gameAddedAt),
-        normalize: normalizeBackupSnapshot,
-        serialize: serializeGameData,
-        parse: parseBackupData,
-        restore: applyImportedBackupData
-    });
-
-    // 클라우드 파일 목록에서 현재 백업 파일을 찾습니다.
-    function findCloudBackupFile(files) {
-        return Array.isArray(files)
-            ? files.find(file => file && file.name === BACKUP_FILE_NAME) || null
-            : null;
-    }
-
-    // 공통 업로드 함수 (자동/수동 공유)
-    function uploadBackup(isAuto = false, dataToUpload = BackupManager.createSnapshot(), onComplete = null) {
-        try {
-            const safeData = BackupManager.createPayload(dataToUpload);
-            const dataStr = JSON.stringify(safeData);
-            const blob = new Blob([dataStr], { type: 'application/json' });
-
-            CAT_fileStorage("upload", {
-                path: BACKUP_FILE_NAME,
-                data: blob,
-                onload: () => {
-                    GM_setValue("lastBackupTime", Date.now());
-                    if (isAuto) {
-                        console.log("☁️ [Auto Backup] 로컬 데이터와 클라우드 데이터가 달라 클라우드 백업을 갱신했습니다.");
-                    } else {
-                        alert("성공적으로 클라우드에 백업을 완료했습니다!");
-                    }
-                    if (typeof onComplete === 'function') onComplete(true);
-                },
-                onerror: (err) => {
-                    if (isAuto) {
-                        console.error("☁️ [Auto Backup] 자동 백업 업로드 실패:", err);
-                    } else {
-                        alert("백업 업로드 실패: " + JSON.stringify(err));
-                    }
-                    if (typeof onComplete === 'function') onComplete(false);
-                }
-            });
-        } catch (e) {
-            if (!isAuto) alert("백업 데이터 생성 오류: " + e.message);
-            else console.error("☁️ [Auto Backup] 백업 데이터 생성 실패:", e);
-            if (typeof onComplete === 'function') onComplete(false);
-        }
-    }
-
-    // 6시간마다 클라우드 파일을 실제로 내려받아 로컬 데이터와 비교합니다.
-    // 데이터가 다르거나 클라우드 백업 파일이 없으면 로컬 데이터를 클라우드에 업로드합니다.
-    function checkAndAutoBackup() {
-        if (autoBackupInProgress) return;
-
-        let localSnapshot;
-        try {
-            localSnapshot = BackupManager.createPayload(BackupManager.createSnapshot());
-        } catch (error) {
-            console.error("☁️ [Auto Backup] 로컬 데이터 형식이 올바르지 않아 비교를 중단했습니다.", error);
-            return;
-        }
-
-        autoBackupInProgress = true;
-        let completed = false;
-        const finish = () => {
-            if (completed) return;
-            completed = true;
-            autoBackupInProgress = false;
-        };
-
-        try {
-            CAT_fileStorage("list", {
-                path: "",
-                onload: (files) => {
-                    try {
-                        const backupFile = findCloudBackupFile(files);
-                        if (!backupFile) {
-                            console.log("☁️ [Auto Backup] 클라우드 백업 파일이 없어 새 백업을 생성합니다.");
-                            uploadBackup(true, localSnapshot, finish);
-                            return;
-                        }
-
-                        CAT_fileStorage("download", {                            file: backupFile,
-                            onload: (blob) => {
-                                const reader = new FileReader();
-                                reader.onload = (event) => {
-                                    try {
-                                        const cloudData = JSON.parse(event.target.result);
-                                        const localSerialized = BackupManager.serialize(localSnapshot);
-                                        const cloudSerialized = BackupManager.serialize(cloudData);
-                                        if (localSerialized !== cloudSerialized) {
-                                            console.log("☁️ [Auto Backup] 로컬/클라우드 데이터 차이를 확인했습니다. 클라우드 백업을 갱신합니다.");
-                                            uploadBackup(true, localSnapshot, finish);
-                                        } else {
-                                            console.log("☁️ [Auto Backup] 로컬 데이터와 클라우드 데이터가 같습니다. 백업을 생략합니다.");
-                                            finish();
-                                        }
-                                    } catch (error) {
-                                        console.error("☁️ [Auto Backup] 클라우드 백업 데이터가 손상되었거나 형식이 올바르지 않아 자동 덮어쓰기를 중단했습니다.", error);
-                                        finish();
-                                    }
-                                };
-                                reader.onerror = () => {
-                                    console.error("☁️ [Auto Backup] 클라우드 백업 파일을 읽지 못했습니다.");
-                                    finish();
-                                };
-                                try {
-                                    reader.readAsText(blob);
-                                } catch (error) {
-                                    console.error("☁️ [Auto Backup] 클라우드 백업 파일을 읽지 못했습니다.", error);
-                                    finish();
-                                }
-                            },
-                            onerror: (error) => {
-                                console.error("☁️ [Auto Backup] 클라우드 백업 다운로드 실패:", error);
-                                finish();
-                            }
-                        });
-                    } catch (error) {
-                        console.error("☁️ [Auto Backup] 클라우드 파일 확인 중 오류가 발생했습니다.", error);
-                        finish();
-                    }
-                },
-                onerror: (error) => {
-                    console.error("☁️ [Auto Backup] 클라우드 파일 목록 조회 실패:", error);
-                    finish();
-                }
-            });
-        } catch (error) {
-            console.error("☁️ [Auto Backup] 클라우드 백업 확인을 시작하지 못했습니다.", error);
-            finish();
-        }
-    }
-
-    // --- 백업/복원 기능 ---
-
-    function restoreCloudBackup() {
-        CAT_fileStorage("list", {
-            path: "",
-            onload: (files) => {
-                const backupFile = findCloudBackupFile(files);
-                if (!backupFile) {
-                    alert("클라우드 저장소에서 백업 파일을 찾을 수 없습니다. 먼저 백업을 진행해 주세요.");
-                    return;
-                }
-
-                CAT_fileStorage("download", {
-                    file: backupFile,
-                    onload: (blob) => {
-                        const reader = new FileReader();
-                        reader.onload = (event) => {
-                            try {
-                                const importedData = JSON.parse(event.target.result);
-                                if (confirm("기존 데이터에 클라우드 백업 데이터를 합치시겠습니까? (취소 시 기존 데이터 덮어쓰기)")) {
-                                    BackupManager.restore(importedData, true);
-                                } else if (confirm("기존 데이터를 완전히 지우고 클라우드 데이터로 대체하시겠습니까?")) {
-                                    BackupManager.restore(importedData, false);
-                                } else {
-                                    return;
-                                }
-                                alert("성공적으로 복원되었습니다!");
-                                location.reload();
-                            } catch (err) {
-                                alert("백업 데이터 파일을 읽는 중 오류가 발생했습니다: " + err.message);
-                            }
-                        };
-                        reader.readAsText(blob);
-                    },
-                    onerror: (err) => {
-                        alert("백업 파일 다운로드 실패: " + JSON.stringify(err));
-                    }
-                });
-            },
-            onerror: (err) => {
-                alert("파일 목록 조회 실패: " + JSON.stringify(err));
-            }
+    function getBackupGameData() {
+        const snapshot = { ...(highlightedGames || {}) };
+        Object.keys(pendingUnmarkGames).forEach(appId => delete snapshot[appId]);
+        const customNames = {};
+        Object.keys(snapshot).forEach(appId => {
+            const customName = customGameNames[appId];
+            if (typeof customName === 'string' && customName.trim()) customNames[appId] = customName.trim();
         });
+        snapshot[BACKUP_CUSTOM_NAMES_PROPERTY] = customNames;
+        return snapshot;
     }
 
-    function downloadLocalBackup() {
-        try {
-            const dataStr = JSON.stringify(BackupManager.createPayload(BackupManager.createSnapshot()), null, 4);
-            const blob = new Blob([dataStr], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = BACKUP_FILE_NAME;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-        } catch (e) {
-            alert("로컬 백업 생성 실패: " + e.message);
-        }
-    }
-
-    function restoreLocalBackup() {
-        const input = document.createElement('input');
-        input.type = 'file';
-        input.accept = '.json,application/json';
-        input.onchange = (e) => {
-            const file = e.target.files && e.target.files[0];
-            if (!file) return;
-
-            const reader = new FileReader();
-            reader.onload = (event) => {
-                try {
-                    const importedData = JSON.parse(event.target.result);
-                    if (confirm("기존 데이터에 로컬 백업 데이터를 합치시겠습니까? (취소 시 기존 데이터 덮어쓰기)")) {
-                        BackupManager.restore(importedData, true);
-                    } else if (confirm("기존 데이터를 완전히 지우고 로컬 데이터로 대체하시겠습니까?")) {
-                        BackupManager.restore(importedData, false);
-                    } else {
-                        return;
-                    }
-                    alert("성공적으로 복원되었습니다!");
-                    location.reload();
-                } catch (err) {
-                    alert("파일 파싱 실패: 유효한 백업 파일이 아닙니다.");
-                }
-            };
-            reader.readAsText(file);
-        };
-        input.click();
-    }
-
-    const BACKUP_MENU_ICONS = {
-        cloudUpload: `<svg viewBox="0 0 64 64" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M16 44h31a10 10 0 0 0 0-20 16 16 0 0 0-30-3 12 12 0 0 0-1 23Z" fill="none" stroke="#a9c7dc" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 39V25m-7 7 7-7 7 7" fill="none" stroke="#66c0f4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-        cloudDownload: `<svg viewBox="0 0 64 64" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M16 44h31a10 10 0 0 0 0-20 16 16 0 0 0-30-3 12 12 0 0 0-1 23Z" fill="none" stroke="#a9c7dc" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 24v15m-7-7 7 7 7-7" fill="none" stroke="#66c0f4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-        folderDownload: `<svg viewBox="0 0 64 64" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M7 18h19l5 6h26v26H7Z" fill="#243b4e" stroke="#a9c7dc" stroke-width="3.2" stroke-linejoin="round"/><path d="M32 29v14m-7-7 7 7 7-7" fill="none" stroke="#66c0f4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-        folderUpload: `<svg viewBox="0 0 64 64" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M7 18h19l5 6h26v26H7Z" fill="#243b4e" stroke="#a9c7dc" stroke-width="3.2" stroke-linejoin="round"/><path d="M32 43V29m-7 7 7-7 7 7" fill="none" stroke="#66c0f4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
-    };
-
-    function closeBackupPanel() {
-        const overlay = document.getElementById('cracked_backup_overlay');
-        if (overlay) overlay.remove();
-        document.removeEventListener('keydown', handleBackupPanelKeydown, true);
-    }
-
-    function handleBackupPanelKeydown(event) {
-        if (event.key === 'Escape') closeBackupPanel();
-    }
-
-    function createBackupAction(icon, label, description, action) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'backup-action';
-
-        const iconContainer = document.createElement('span');
-        iconContainer.className = 'backup-action-icon';
-        iconContainer.innerHTML = icon;
-
-        const textContainer = document.createElement('span');
-        const labelElement = document.createElement('span');
-        labelElement.className = 'backup-action-label';
-        labelElement.textContent = label;
-        const descriptionElement = document.createElement('span');
-        descriptionElement.className = 'backup-action-description';
-        descriptionElement.textContent = description;
-        textContainer.append(labelElement, descriptionElement);
-        button.append(iconContainer, textContainer);
-        button.addEventListener('click', () => {
-            closeBackupPanel();
-            action();
-        });
-        return button;
-    }
-
-    function createSteamApiKeySection() {
-        const section = document.createElement('div');
-        section.className = 'steam-api-key-section';
-
-        const label = document.createElement('label');
-        label.className = 'steam-api-key-label';
-        label.textContent = 'Steam Web API 키';
-        label.htmlFor = 'steam_web_api_key_input';
-
-        const row = document.createElement('div');
-        row.className = 'steam-api-key-row';
-        const input = document.createElement('input');
-        input.id = 'steam_web_api_key_input';
-        input.className = 'steam-api-key-input';
-        input.type = 'password';
-        input.autocomplete = 'off';
-        input.spellcheck = false;
-        input.placeholder = 'Steam Web API Key 입력';
-        input.value = getSteamApiKey();
-
-        const saveButton = document.createElement('button');
-        saveButton.type = 'button';
-        saveButton.className = 'steam-api-key-save';
-        saveButton.textContent = '저장';
-
-        const status = document.createElement('span');
-        status.className = 'steam-api-key-status';
-        status.textContent = getSteamApiKey()
-            ? 'API 키가 이 브라우저의 Tampermonkey 저장소에 저장되어 있습니다.\n클라우드·로컬 백업에는 포함되지 않습니다. 키를 변경하려면 새 키를 입력하세요.'
-            : 'Steam Web API 키가 필요합니다. 발급: https://steamcommunity.com/dev · 키는 클라우드·로컬 백업에 포함되지 않습니다.';
-
-        saveButton.addEventListener('click', async () => {
-            const value = input.value.trim();
-            GM_setValue(STEAM_API_KEY_STORAGE_KEY, value);
+    const BackupManager = createBackupManager({
+        window, document, Blob, URL, FileReader, location, CAT_fileStorage, alert, confirm, console,
+        setValue: GM_setValue, backupFileName: BACKUP_FILE_NAME, autoBackupInterval: AUTO_BACKUP_INTERVAL,
+        createSnapshot: getBackupGameData, createPayload: data => buildBackupData(data, gameAddedAt),
+        serialize: serializeGameData, restore: applyImportedBackupData, getSteamApiKey,
+        saveSteamApiKey: value => GM_setValue(STEAM_API_KEY_STORAGE_KEY, value),
+        clearMetadataCache: () => {
             gameMetadataCache = {};
             GM_setValue(STEAM_METADATA_CACHE_KEY, {});
             steamMetadataStatus = '';
-            if (!value) {
-                status.textContent = 'API 키를 삭제했습니다.';
-                if (isCrackedGamesPage()) showCrackedGamesPage();
-                return;
+        },
+        testSteamApiKey: async () => {
+            const testItems = await steamWebApiRequest(['570'], 'koreana', 0);
+            if (!testItems.some(item => String(item.appid) === '570' && Number(item.success) === 1)) {
+                throw new Error('API 응답은 받았지만 테스트 게임 메타데이터가 반환되지 않았습니다.');
             }
-
-            saveButton.disabled = true;
-            saveButton.textContent = '확인 중...';
-            status.textContent = 'Steam Web API 연결을 확인하고 있습니다.';
-            try {
-                // 알려진 공개 App ID 한 개로 키와 엔드포인트 응답을 테스트합니다.
-                const testItems = await steamWebApiRequest(['570'], 'koreana', 0);
-                if (!testItems.some(item => String(item.appid) === '570' && Number(item.success) === 1)) {
-                    throw new Error('API 응답은 받았지만 테스트 게임 메타데이터가 반환되지 않았습니다.');
-                }
-                status.textContent = 'Steam Web API 연결 성공. 메타데이터를 불러올 수 있습니다.';
-                if (isCrackedGamesPage()) showCrackedGamesPage();
-            } catch (error) {
-                status.textContent = `저장은 완료했지만 API 연결에 실패했습니다: ${error.message}`;
-            } finally {
-                saveButton.disabled = false;
-                saveButton.textContent = '저장';
-            }
-        });
-
-        input.addEventListener('keydown', event => {
-            if (event.key === 'Enter') saveButton.click();
-        });
-        row.append(input, saveButton);
-        section.append(label, row, status);
-        return section;
-    }
-
-    function openBackupPanel() {
-        closeBackupPanel();
-
-        const overlay = document.createElement('div');
-        overlay.id = 'cracked_backup_overlay';
-        overlay.addEventListener('click', event => {
-            if (event.target === overlay) closeBackupPanel();
-        });
-
-        const dialog = document.createElement('section');
-        dialog.id = 'cracked_backup_dialog';
-        dialog.setAttribute('role', 'dialog');
-        dialog.setAttribute('aria-modal', 'true');
-        dialog.setAttribute('aria-label', '설정');
-
-        const header = document.createElement('div');
-        header.className = 'backup-dialog-header';
-        const title = document.createElement('h2');
-        title.className = 'backup-dialog-title';
-        title.textContent = '설정';
-        const closeButton = document.createElement('button');
-        closeButton.type = 'button';
-        closeButton.className = 'backup-dialog-close';
-        closeButton.textContent = '×';
-        closeButton.setAttribute('aria-label', '닫기');
-        closeButton.addEventListener('click', closeBackupPanel);
-        header.append(title, closeButton);
-
-        const content = document.createElement('div');
-        content.className = 'backup-dialog-content';
-        content.append(
-            createBackupAction(BACKUP_MENU_ICONS.cloudUpload, '클라우드 백업', '로컬 데이터를 클라우드에 저장', () => uploadBackup(false)),
-            createBackupAction(BACKUP_MENU_ICONS.cloudDownload, '클라우드 복원', '클라우드 백업 데이터를 가져오기', restoreCloudBackup),
-            createBackupAction(BACKUP_MENU_ICONS.folderDownload, '로컬 백업', 'JSON 백업 파일 다운로드', downloadLocalBackup),
-            createBackupAction(BACKUP_MENU_ICONS.folderUpload, '로컬 복원', 'JSON 백업 파일 불러오기', restoreLocalBackup)
-        );
-
-        const apiKeySection = createSteamApiKeySection();
-
-        const footer = document.createElement('div');
-        footer.className = 'backup-dialog-footer';
-        footer.textContent = 'Steam API 키는 이 브라우저의 Tampermonkey 저장소에만 보관되며 클라우드·로컬 백업 파일에는 포함되지 않습니다.';
-
-        dialog.append(header, content, apiKeySection, footer);
-        overlay.appendChild(dialog);
-        document.body.appendChild(overlay);
-        document.addEventListener('keydown', handleBackupPanelKeydown, true);
-        closeButton.focus();
-    }
-
-    // 설정 메뉴에서 백업·복원 및 Steam API 키를 함께 관리합니다.
-    GM_registerMenuCommand("설정", openBackupPanel);
+        },
+        isCrackedGamesPage, showCrackedGamesPage
+    });
+    GM_registerMenuCommand("설정", BackupManager.openBackupPanel);
 
     // --- 실행 제어 ---
     if (wishlistController.isWishlistPage()) wishlistController.initWishlistGrid();
@@ -1669,8 +1291,8 @@ export function startRuntime() {
     handleCrackedPageRoute();
 
     // 페이지가 열려 있는 동안 6시간마다 비교합니다. 첫 실행 시에도 한 번 즉시 비교합니다.
-    checkAndAutoBackup();
-    window.setInterval(checkAndAutoBackup, AUTO_BACKUP_INTERVAL);
+    BackupManager.checkAndAutoBackup();
+    window.setInterval(BackupManager.checkAndAutoBackup, AUTO_BACKUP_INTERVAL);
     window.addEventListener('hashchange', handleCrackedPageRoute);
     window.addEventListener('resize', updateCrackedGamesPageOffset);
 

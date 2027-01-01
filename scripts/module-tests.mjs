@@ -370,3 +370,30 @@ const imageLoaderB = createImageLoader(imageLoaderDeps);
 assert.notEqual(imageLoaderA, imageLoaderB);
 assert.deepEqual(imageLoaderA.getGameImageCandidates('10', { header_image: 'https://example.com/header.jpg' }), ['https://example.com/header.jpg', 'https://cdn.akamai.steamstatic.com/steam/apps/10/header.jpg']);
 assert.ok(imageLoaderA.hasStoreImageAssets({ assets: { header: 'header.jpg', asset_url_format: 'https://example.com/${FILENAME}' } }));
+
+
+// Backup manager owns automatic backup state and cloud upload orchestration.
+import { createBackupManager } from '../src/modules/backup-manager.js';
+let cloudListRequest=null,uploadedBackup=null,lastBackupTimestamp=0;
+const backupManager=createBackupManager({
+ window:{},document:{},Blob,URL,FileReader:class{},location:{},
+ setValue(key,value){if(key==='lastBackupTime')lastBackupTimestamp=value;},
+ CAT_fileStorage(action,args){if(action==='list')cloudListRequest=args;if(action==='upload')uploadedBackup=args;},
+ alert(){},confirm:()=>false,console:{log(){},error(){}},
+ createSnapshot:()=>({'123':true}),createPayload:data=>data,serialize:data=>JSON.stringify(data),
+ restore(){},getSteamApiKey:()=>'',saveSteamApiKey(){},clearMetadataCache(){},testSteamApiKey:async()=>{},
+ isCrackedGamesPage:()=>false,showCrackedGamesPage(){}
+});
+assert.equal(backupManager.getBackupFileName(),'steam_highlighted_games.json');
+assert.equal(backupManager.getAutoBackupInterval(),6*60*60*1000);
+backupManager.checkAndAutoBackup();
+assert.equal(cloudListRequest.path,'');
+cloudListRequest.onload([]);
+assert.equal(uploadedBackup.path,'steam_highlighted_games.json');
+assert.ok(uploadedBackup.data instanceof Blob);
+uploadedBackup.onload();
+assert.ok(lastBackupTimestamp>0);
+assert.equal(typeof backupManager.openBackupPanel,'function');
+assert.equal(typeof backupManager.restoreCloudBackup,'function');
+assert.equal(typeof backupManager.downloadLocalBackup,'function');
+assert.equal(typeof backupManager.restoreLocalBackup,'function');

@@ -27,7 +27,7 @@ assert.ok(source.includes('collectAffectedGameRows(records)'), 'Mutation observe
 assert.ok(source.includes('scheduleApplyHighlights(collectAffectedGameRows(records))'), 'Mutation observer must schedule targeted row updates.');
 assert.ok(source.includes('createImageLoader({'), 'Image-loader API must remain available through its factory.');
 assert.ok(source.includes('const GameLibrary = Object.freeze({'), 'Game-library API must remain available.');
-assert.ok(source.includes('const BackupManager = Object.freeze({'), 'Backup API must remain available.');
+assert.ok(source.includes('const BackupManager = createBackupManager({'), 'Backup API must remain available through its manager factory.');
 assert.ok(source.includes('createPayload: data => buildBackupData(data, gameAddedAt)'), 'Backup payloads must include separately stored game-added timestamps.');
 assert.ok(source.includes("const fullScanRequired = !rows.length && document.body.classList.contains('app_details_page')"), 'App detail pages must retain the purchase-button recovery scan.');
 assert.ok(source.includes('[data-rfd-draggable-id^="WishlistItem-"]'), 'Wishlist cards must support the current Steam draggable item structure.');
@@ -61,7 +61,7 @@ assert.ok(source.includes("include_trailers: true"), 'StoreBrowse requests must 
 assert.ok(source.includes('metadata.final_formatted'), 'Wishlist prices must come from Korean Steam API metadata.');
 
 const entry = readFileSync(resolve(root, 'src/main.js'), 'utf8');
-for (const moduleName of ['steam-transport', 'game-name-utils', 'metadata-utils', 'highlight-mutation-observer', 'styles', 'backup-data', 'metadata-record', 'game-library-query', 'game-library-controller', 'cracked-view-settings', 'image-loader', 'wishlist-state', 'wishlist-dom', 'wishlist-controller', 'highlight-controller', 'runtime']) {
+for (const moduleName of ['steam-transport', 'game-name-utils', 'metadata-utils', 'highlight-mutation-observer', 'styles', 'backup-data', 'metadata-record', 'game-library-query', 'game-library-controller', 'cracked-view-settings', 'backup-manager', 'image-loader', 'wishlist-state', 'wishlist-dom', 'wishlist-controller', 'highlight-controller', 'runtime']) {
   assert.ok(entry.includes('./modules/' + moduleName + '.js'), 'Missing ESM import: ' + moduleName);
 }
 const runtime = readFileSync(resolve(root, 'src/modules/runtime.js'), 'utf8');
@@ -85,3 +85,9 @@ assert.ok(runtime.includes('createImageLoader({'), 'Runtime must use the isolate
 assert.ok(runtime.includes('loadCrackedViewSettings(GM_getValue('), 'Runtime must restore settings through the settings module.');
 assert.ok(imageLoader.includes('MAX_CONCURRENT_CRACKED_IMAGE_LOADS = 4'), 'Image loader must preserve the bounded request queue.');
 assert.ok(viewSettings.includes('selectedTags.slice(0, 20)'), 'Settings persistence must retain the tag selection limit.');
+
+const backupManagerSource = readFileSync(resolve(root, 'src/modules/backup-manager.js'), 'utf8');
+assert.ok(source.includes('createBackupManager({'), 'Runtime must use the isolated backup manager.');
+assert.ok(backupManagerSource.includes("path:backupFileName"), 'Cloud backup must preserve the existing filename path.');
+assert.ok(backupManagerSource.includes('autoBackupInProgress'), 'Automatic backup must keep its in-flight guard.');
+assert.ok(backupManagerSource.includes('steam_web_api_key_input'), 'Settings panel must retain the Steam API key editor.');
