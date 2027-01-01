@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { containsHangul, isValidGameName } from '../src/modules/game-name-utils.js';
 import { createWishlistState } from '../src/modules/wishlist-state.js';
+import { createWishlistController } from '../src/modules/wishlist-controller.js';
 import { createGameLibraryQueryTools } from '../src/modules/game-library-query.js';
 import { createMetadataRecordTools } from '../src/modules/metadata-record.js';
 import { createBackupDataTools } from '../src/modules/backup-data.js';
@@ -298,3 +299,23 @@ const unrelatedButton = { closest: () => null, querySelector: () => ({ textConte
 assert.equal(findNativeWishlistRemoveControl({ querySelectorAll: () => [customDelete, unrelatedButton, nativeDelete] }), nativeDelete,
   'Only Steam native delete controls may be invoked.');
 assert.equal(findNativeWishlistRemoveControl(null), null);
+
+
+// Wishlist controller composition and per-runtime state isolation.
+const controllerWindow = { location: { pathname: '/wishlist/' } };
+const controllerDocument = { body: {}, querySelectorAll: () => [], getElementById: () => null };
+const controllerDeps = {
+  window: controllerWindow, document: controllerDocument, MutationObserver: class {},
+  createWishlistState, getWishlistRows: () => [], getWishlistAppId: () => '',
+  getWishlistNativeInfo: () => ({ addedDate: '' }), findNativeWishlistRemoveControl: () => null,
+  gameMetadataCache: {}, getSafeGameName: () => '', fetchMetadataBatch: async () => [],
+  isMetadataFresh: () => true, delay: async () => {}, steamMetadataBatchSize: 20
+};
+const wishlistControllerA = createWishlistController(controllerDeps);
+const wishlistControllerB = createWishlistController(controllerDeps);
+assert.equal(wishlistControllerA.isWishlistPage(), true);
+controllerWindow.location.pathname = '/app/10/';
+assert.equal(wishlistControllerA.isWishlistPage(), false);
+assert.equal(typeof wishlistControllerA.initWishlistGrid, 'function');
+assert.equal(typeof wishlistControllerA.consumePendingNativeWishlistAdd, 'function');
+assert.notEqual(wishlistControllerA, wishlistControllerB, 'Each runtime must own a separate wishlist controller.');

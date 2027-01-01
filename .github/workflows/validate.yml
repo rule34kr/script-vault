@@ -42,6 +42,7 @@ jobs:
           test -f src/modules/game-library-query.js
           test -f src/modules/wishlist-state.js
           test -f src/modules/wishlist-dom.js
+          test -f src/modules/wishlist-controller.js
           test -f src/modules/highlight-mutation-observer.js
           test -f src/modules/runtime.js
           node --check src/main.js
@@ -54,6 +55,7 @@ jobs:
           node --check src/modules/game-library-query.js
           node --check src/modules/wishlist-state.js
           node --check src/modules/wishlist-dom.js
+          node --check src/modules/wishlist-controller.js
           node --check src/modules/highlight-mutation-observer.js
           node --check src/modules/runtime.js
       - name: Build userscript
