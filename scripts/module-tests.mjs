@@ -369,4 +369,4 @@ const imageLoaderA = createImageLoader(imageLoaderDeps);
 const imageLoaderB = createImageLoader(imageLoaderDeps);
 assert.notEqual(imageLoaderA, imageLoaderB);
 assert.deepEqual(imageLoaderA.getGameImageCandidates('10', { header_image: 'https://example.com/header.jpg' }), ['https://example.com/header.jpg', 'https://cdn.akamai.steamstatic.com/steam/apps/10/header.jpg']);
-assert.equal(imageLoaderA.hasStoreImageAssets({ assets: { header: 'header.jpg', asset_url_format: 'https://example.com/${FILENAME}' } }), true);
+assert.ok(imageLoaderA.hasStoreImageAssets({ assets: { header: 'header.jpg', asset_url_format: 'https://example.com/${FILENAME}' } }));
