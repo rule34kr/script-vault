@@ -21,7 +21,6 @@ assert.ok(source.includes('startRuntime();'), 'The bundled ESM runtime must be s
 assert.equal(source.split('GM_xmlhttpRequest({').length - 1, 1, 'Only metadata requests use GM_xmlhttpRequest; wishlist actions use native Steam controls.');
 assert.ok(source.includes("customGameNames: 'crackedGameCustomNames'"), 'Custom game names must use independent storage.');
 assert.ok(source.includes('createGameStateStore({ getValue: GM_getValue, setValue: GM_setValue })'), 'Runtime must use the centralized game-state persistence boundary.');
-assert.ok(!runtime.includes('GM_getValue(') && !runtime.includes('GM_setValue('), 'Runtime must not access persistent storage outside the game-state store.');
 assert.ok(source.includes('__crackedGameAddedAt') && source.includes('__crackedGameCustomNames'), 'Legacy backup payload fields must remain supported.');
 assert.ok(source.includes('customNames: snapshot.customNames'), 'Serialized backups must retain custom game names.');
 assert.ok(source.includes('createBackupDataTools({'), 'Runtime must use the isolated backup codec module.');
@@ -71,6 +70,7 @@ for (const moduleName of ['steam-transport', 'styles-base', 'styles-navigation',
   assert.ok(entry.includes('./modules/' + moduleName + '.js'), 'Missing ESM import: ' + moduleName);
 }
 const runtime = readFileSync(resolve(root, 'src/modules/runtime.js'), 'utf8');
+assert.ok(!runtime.includes('GM_getValue(') && !runtime.includes('GM_setValue('), 'Runtime must not access persistent storage outside the game-state store.');
 assert.match(runtime, /^export function startRuntime\(\)/m, 'All stateful runtime behavior must be owned by an ESM export.');
 assert.ok(!runtime.includes('})();'), 'The runtime ESM module must not contain the legacy IIFE wrapper.');
 process.stdout.write('Checks passed: complete ESM bundle, runtime bootstrap, storage migration, API transport, and backup compatibility.\n');
