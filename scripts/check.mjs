@@ -25,7 +25,7 @@ assert.ok(source.includes('const searchTextCache = new Map()'), 'Normalized game
 assert.ok(source.includes('installHighlightMutationObserver({'), 'Runtime must install the isolated mutation observer.');
 assert.ok(source.includes('collectAffectedGameRows(records)'), 'Mutation observer must collect affected game rows.');
 assert.ok(source.includes('scheduleApplyHighlights(collectAffectedGameRows(records))'), 'Mutation observer must schedule targeted row updates.');
-assert.ok(source.includes('const ImageLoader = Object.freeze({'), 'Image-loader API must remain available.');
+assert.ok(source.includes('createImageLoader({'), 'Image-loader API must remain available through its factory.');
 assert.ok(source.includes('const GameLibrary = Object.freeze({'), 'Game-library API must remain available.');
 assert.ok(source.includes('const BackupManager = Object.freeze({'), 'Backup API must remain available.');
 assert.ok(source.includes('createPayload: data => buildBackupData(data, gameAddedAt)'), 'Backup payloads must include separately stored game-added timestamps.');
