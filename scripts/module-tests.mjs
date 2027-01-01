@@ -332,7 +332,7 @@ const fakeRow = {
   querySelectorAll: () => [],
   querySelector: () => null
 };
-const fakeBody = { classList: { contains: () => false } };
+const fakeBody = { classList: { contains: name => name === 'app_details_page' } };
 const fakeDoc = { body: fakeBody, querySelectorAll: () => [fakeRow], getElementById: () => null };
 const highlightController = createHighlightController({
   document: fakeDoc, window: { location: { pathname: '/' } }, highlightedGames: { '42': true },
