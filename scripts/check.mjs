@@ -24,6 +24,8 @@ assert.ok(source.includes('createGameStateStore({ getValue: GM_getValue, setValu
 assert.ok(source.includes('__crackedGameAddedAt') && source.includes('__crackedGameCustomNames'), 'Legacy backup payload fields must remain supported.');
 assert.ok(source.includes('customNames: snapshot.customNames'), 'Serialized backups must retain custom game names.');
 assert.ok(source.includes('createBackupDataTools({'), 'Runtime must use the isolated backup codec module.');
+assert.ok(source.includes('createRequestDeduplicator()'), 'Concurrent Steam metadata and tag requests must share in-flight work.');
+assert.ok(source.includes('deduplicateMetadataBatch(key'), 'Metadata batches must be deduplicated while in flight.');
 assert.ok(source.includes('createMetadataRecordTools({'), 'Runtime must use the isolated metadata record module.');
 assert.ok(source.includes('createGameLibraryQueryTools({'), 'Runtime must use the isolated game-library query module.');
 assert.ok(source.includes('const searchTextCache = new Map()'), 'Normalized game search text must be cached inside the query module.');

@@ -5,7 +5,7 @@ import { createWishlistController } from '../src/modules/wishlist-controller.js'
 import { createGameLibraryQueryTools } from '../src/modules/game-library-query.js';
 import { createMetadataRecordTools } from '../src/modules/metadata-record.js';
 import { createBackupDataTools } from '../src/modules/backup-data.js';
-import { requestSteamJson } from '../src/modules/steam-transport.js';
+import { requestSteamJson, createRequestDeduplicator } from '../src/modules/steam-transport.js';
 import { getPurchasePrice, getBasicInfoLists, getRawStoreTags, getReleaseTimestamp, getPlatformFlags, getReviewSummary } from '../src/modules/metadata-utils.js';
 
 assert.equal(isValidGameName('Valid title', 570), true);
@@ -453,3 +453,26 @@ assert.equal(gameStateValues.get('highlightedGames'), nextGames);
 assert.equal(gameStateValues.get('crackedGameAddedAt'), nextAddedAt);
 assert.equal(gameStateStore.getSteamApiKey(), 'new-key');
 assert.equal(createGameStateStore({ getValue: (_key, fallback) => fallback, setValue() {} }).getSteamApiKey(), '');
+
+
+// In-flight request deduplication shares concurrent work and evicts settled promises.
+const deduplicateRequest = createRequestDeduplicator();
+let deduplicatedCallCount = 0;
+let resolveDeduplicatedRequest;
+const firstSharedRequest = deduplicateRequest('app:570', () => {
+  deduplicatedCallCount++;
+  return new Promise(resolve => { resolveDeduplicatedRequest = resolve; });
+});
+const secondSharedRequest = deduplicateRequest('app:570', () => {
+  deduplicatedCallCount++;
+  return Promise.resolve('unexpected duplicate');
+});
+assert.equal(firstSharedRequest, secondSharedRequest, 'Concurrent callers for the same key must receive the same promise.');
+await Promise.resolve();
+assert.equal(deduplicatedCallCount, 1, 'Only one request factory may run for an in-flight key.');
+resolveDeduplicatedRequest('shared result');
+assert.equal(await firstSharedRequest, 'shared result');
+assert.equal(await deduplicateRequest('app:570', async () => { deduplicatedCallCount++; return 'fresh result'; }), 'fresh result', 'Settled requests must be evicted.');
+await assert.rejects(deduplicateRequest('app:730', async () => { throw new Error('temporary failure'); }), /temporary failure/);
+assert.equal(await deduplicateRequest('app:730', async () => 'retry succeeded'), 'retry succeeded', 'Rejected requests must be evicted so callers can retry.');
+assert.equal(deduplicatedCallCount, 2);

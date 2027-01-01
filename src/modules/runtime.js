@@ -360,6 +360,8 @@ export function startRuntime() {
         });
     }
 
+    const deduplicateTagNameBatch = createRequestDeduplicator();
+
     async function fetchLocalizedTagNames(tagIds) {
         const uniqueIds = [...new Set((tagIds || []).map(String).filter(id => /^\d+$/.test(id)))];
         const missingIds = uniqueIds.filter(id => {
@@ -371,7 +373,7 @@ export function startRuntime() {
         for (let index = 0; index < missingIds.length; index += STEAM_TAG_LOOKUP_BATCH_SIZE) {
             const batch = missingIds.slice(index, index + STEAM_TAG_LOOKUP_BATCH_SIZE);
             try {
-                const localized = await steamLocalizedTagNamesRequest(batch, 'koreana', 1);
+                const localized = await deduplicateTagNameBatch('koreana:' + batch.slice().sort().join(','), () => steamLocalizedTagNamesRequest(batch, 'koreana', 1));
                 localized.forEach(tag => {
                     const id = String(tag.tagid || '');
                     if (!/^\d+$/.test(id)) return;
@@ -395,7 +397,7 @@ export function startRuntime() {
             for (let index = 0; index < stillMissing.length; index += STEAM_TAG_LOOKUP_BATCH_SIZE) {
                 const batch = stillMissing.slice(index, index + STEAM_TAG_LOOKUP_BATCH_SIZE);
                 try {
-                    const english = await steamLocalizedTagNamesRequest(batch, 'english', 1);
+                    const english = await deduplicateTagNameBatch('english:' + batch.slice().sort().join(','), () => steamLocalizedTagNamesRequest(batch, 'english', 1));
                     english.forEach(tag => {
                         const id = String(tag.tagid || '');
                         if (!/^\d+$/.test(id)) return;
@@ -428,7 +430,16 @@ export function startRuntime() {
         gameStateStore.saveMetadataCache(gameMetadataCache);
     }
 
+    const deduplicateMetadataBatch = createRequestDeduplicator();
+
     async function fetchMetadataBatch(appIds) {
+        const ids = [...new Set((appIds || []).map(String).filter(appId => /^\\d+$/.test(appId)))];
+        if (!ids.length) return [];
+        const key = ids.slice().sort().join(',');
+        return deduplicateMetadataBatch(key, () => fetchMetadataBatchInternal(ids));
+    }
+
+    async function fetchMetadataBatchInternal(appIds) {
         const koreanItems = await steamWebApiRequest(appIds, 'koreana');
         const koreanById = indexStoreItemsByAppId(koreanItems);
         const fallbackIds = appIds.filter(appId => {

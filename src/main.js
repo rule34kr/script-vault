@@ -1,4 +1,4 @@
-import { delay, requestSteamJson } from './modules/steam-transport.js';
+import { delay, requestSteamJson, createRequestDeduplicator } from './modules/steam-transport.js';
 import { isValidGameName, containsHangul } from './modules/game-name-utils.js';
 import { getPurchasePrice, readNamedMetadataList, getBasicInfoLists, getRawStoreTags, getReleaseTimestamp, getPlatformFlags, getReviewSummary } from './modules/metadata-utils.js';
 import { createGameStateStore } from './modules/game-state-store.js';

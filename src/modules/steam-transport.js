@@ -51,3 +51,20 @@ export function requestSteamJson({
         send();
     });
 }
+
+
+// Share concurrent requests for the same logical resource; failed requests are evicted for retry.
+export function createRequestDeduplicator() {
+    const inFlight = new Map();
+    return (key, createRequest) => {
+        const normalizedKey = String(key);
+        if (inFlight.has(normalizedKey)) return inFlight.get(normalizedKey);
+        const request = Promise.resolve().then(createRequest);
+        inFlight.set(normalizedKey, request);
+        const clear = () => {
+            if (inFlight.get(normalizedKey) === request) inFlight.delete(normalizedKey);
+        };
+        request.then(clear, clear);
+        return request;
+    };
+}
