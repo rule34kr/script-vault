@@ -367,10 +367,13 @@ const WISHLIST_GRID_ROOT_ID = 'sbe-wishlist-grid-root';
             const existing = new Map(Array.from(grid.querySelectorAll('.sbe-wishlist-card')).map(card => [card.dataset.appId, card]));
             appIds.forEach(appId => {
                 const current = existing.get(appId);
-                if (!current) grid.appendChild(createWishlistGameCard(appId, wishlistRowsByAppId.get(appId) || null));
-                else if (current.dataset.metadataVersion !== String(gameMetadataCache[appId]?.cachedAt || 0)) {
+                const card = current || createWishlistGameCard(appId, wishlistRowsByAppId.get(appId) || null);
+                if (current && current.dataset.metadataVersion !== String(gameMetadataCache[appId]?.cachedAt || 0)) {
                     current.dataset.metadataVersion = String(gameMetadataCache[appId]?.cachedAt || 0);
                 }
+                // appendChild also moves existing cards, restoring Steam's original order
+                // after a filtered search has temporarily removed preceding cards.
+                grid.appendChild(card);
                 existing.delete(appId);
             });
             existing.forEach(card => card.remove());
