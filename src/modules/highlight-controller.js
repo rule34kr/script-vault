@@ -51,7 +51,7 @@ export function createHighlightController({ document, window, highlightedGames, 
         });
 
         if (isAppPage) {
-            const appId = window.location.pathname.match(/^\\/app\\/(\\d+)/)?.[1];
+            const appId = window.location.pathname.match(/^\/app\/(\d+)/)?.[1];
             if (appId && !document.getElementById('manual_buy_btn')) {
                 const status = createGameStatusButton(
                     appId,
