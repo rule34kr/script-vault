@@ -470,15 +470,25 @@ export function getWishlistSearchInput(document) {
 }
 
 export function isWishlistRowVisible(row, getComputedStyle) {
-    if (!row || row.hidden || row.getAttribute?.('aria-hidden') === 'true') return false;
-    const inlineStyle = row.style || {};
-    if (inlineStyle.display === 'none' || inlineStyle.visibility === 'hidden') return false;
-    if (typeof getComputedStyle === 'function') {
-        try {
-            const computedStyle = getComputedStyle(row);
-            if (computedStyle?.display === 'none' || computedStyle?.visibility === 'hidden') return false;
-        } catch {
-            // A detached row or cross-realm style lookup must not break wishlist rendering.
+    if (!row) return false;
+
+    // Steam may hide a filtered item through an ancestor while leaving the
+    // draggable row's own computed style unchanged. Inspect every ancestor,
+    // except the native-list wrapper hidden by this userscript itself.
+    for (let current = row; current; current = current.parentElement) {
+        if (current.classList?.contains('sbe-wishlist-native-hidden')) continue;
+        if (current.hidden || current.getAttribute?.('aria-hidden') === 'true') return false;
+
+        const inlineStyle = current.style || {};
+        if (inlineStyle.display === 'none' || inlineStyle.visibility === 'hidden') return false;
+
+        if (typeof getComputedStyle === 'function') {
+            try {
+                const computedStyle = getComputedStyle(current);
+                if (computedStyle?.display === 'none' || computedStyle?.visibility === 'hidden') return false;
+            } catch {
+                // Detached nodes and cross-realm style lookups must not break rendering.
+            }
         }
     }
     return true;

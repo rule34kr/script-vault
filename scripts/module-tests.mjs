@@ -95,6 +95,24 @@ try {
 
 
 
+// Wishlist filtering must honor Steam-hidden ancestors but ignore the enhancer's own hidden wrapper.
+const steamAncestorTestClassList = names => ({ contains: name => names.includes(name) });
+const steamVisibleParent = { hidden: false, style: {}, classList: steamAncestorTestClassList([]), getAttribute: () => null, parentElement: null };
+const steamHiddenParent = { hidden: false, style: {}, classList: steamAncestorTestClassList([]), getAttribute: () => null, parentElement: steamVisibleParent };
+const enhancerHiddenParent = { hidden: false, style: {}, classList: steamAncestorTestClassList(['sbe-wishlist-native-hidden']), getAttribute: () => null, parentElement: steamVisibleParent };
+const steamTestRow = parentElement => ({ hidden: false, style: {}, classList: steamAncestorTestClassList([]), parentElement, getAttribute: () => null });
+const steamAncestorStyle = element => ({ display: element === steamHiddenParent ? 'none' : 'block', visibility: 'visible' });
+assert.equal(isWishlistRowVisible(steamTestRow(steamHiddenParent), steamAncestorStyle), false,
+  'A Steam-hidden ancestor must exclude a row from search results.');
+assert.equal(isWishlistRowVisible(steamTestRow(enhancerHiddenParent), steamAncestorStyle), true,
+  'The enhancer-hidden list wrapper must not exclude a Steam-visible row.');
+assert.equal(isWishlistRowVisible(steamTestRow(steamVisibleParent), steamAncestorStyle), true);
+assert.deepEqual(getWishlistSearchResultAppIds(
+  [steamTestRow(steamHiddenParent), steamTestRow(steamVisibleParent)],
+  () => '570',
+  row => isWishlistRowVisible(row, steamAncestorStyle)
+), ['570'], 'Only rows visible through the full ancestor chain may be rendered.');
+
 // Game-library query, cache invalidation, filtering, and sorting tests.
 const queryState = { query: '', price: 'all', genre: 'all', franchise: 'all', developer: 'all', platform: 'all', selectedTags: [], sort: 'price-asc' };
 const queryMetadata = {
