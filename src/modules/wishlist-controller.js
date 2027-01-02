@@ -355,9 +355,13 @@ const WISHLIST_GRID_ROOT_ID = 'sbe-wishlist-grid-root';
             const grid = root.querySelector('.sbe-wishlist-grid');
             const searchInput = getWishlistSearchInput(document);
             const searchActive = typeof searchInput?.value === 'string' && searchInput.value.trim().length > 0;
+            // Steam removes the React droppable list entirely when a search has no matches.
+            // In that state, the explicit empty-result panel is authoritative: never fall
+            // back to the session's unfiltered wishlist IDs.
+            const searchHasNoResults = searchActive && hasWishlistSearchNoResults(document);
             const matchingAppIds = searchActive
-                ? getWishlistSearchResultAppIds(rows, getWishlistAppId, row =>
-                    isWishlistRowVisible(row, window.getComputedStyle?.bind(window)))
+                ? (searchHasNoResults ? [] : getWishlistSearchResultAppIds(rows, getWishlistAppId, row =>
+                    isWishlistRowVisible(row, window.getComputedStyle?.bind(window))))
                 : [...wishlistSessionAppIds];
             const appIds = matchingAppIds.filter(appId => !wishlistRemovedAppIds.has(appId));
             const existing = new Map(Array.from(grid.querySelectorAll('.sbe-wishlist-card')).map(card => [card.dataset.appId, card]));
@@ -416,7 +420,7 @@ const WISHLIST_GRID_ROOT_ID = 'sbe-wishlist-grid-root';
         renderWishlistGrid();
         if (wishlistGridObserver) wishlistGridObserver.disconnect();
         wishlistGridObserver = new MutationObserver(records => {
-            const selector = '[data-rfd-draggable-id^="WishlistItem-"], [data-rfd-droppable-id="droppable"], .as-note[data-appid], .wishlist_row';
+            const selector = '[data-rfd-draggable-id^="WishlistItem-"], [data-rfd-droppable-id="droppable"], .as-note[data-appid], .wishlist_row, .uTozs1Q00-o-';
             const rowSelector = '[data-rfd-draggable-id^="WishlistItem-"], #wishlist_ctn .wishlist_row';
             const hasWishlistItems = records.some(record => {
                 if (record.type === 'attributes') {
@@ -453,6 +457,9 @@ const WISHLIST_GRID_ROOT_ID = 'sbe-wishlist-grid-root';
 }
 
 export function getWishlistSearchInput(document) {
+    // Steam's current wishlist search field has a stable, page-specific class.
+    const nativeSearchInput = document?.querySelector?.('input.QoJP0e0vzFA-');
+    if (nativeSearchInput) return nativeSearchInput;
     const inputs = Array.from(document?.querySelectorAll?.('input') || []);
     return inputs.find(input => {
         const attributes = [
@@ -492,6 +499,13 @@ export function isWishlistRowVisible(row, getComputedStyle) {
         }
     }
     return true;
+}
+
+export function hasWishlistSearchNoResults(document) {
+    const emptyState = document?.querySelector?.('.uTozs1Q00-o-');
+    if (!emptyState) return false;
+    const heading = emptyState.querySelector?.('h3')?.textContent || emptyState.textContent || '';
+    return /일치하는 제품이 없습니다|no matching products/i.test(String(heading));
 }
 
 export function getWishlistSearchResultAppIds(rows, getAppId, isVisible) {

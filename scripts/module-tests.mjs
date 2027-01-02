@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { containsHangul, isValidGameName } from '../src/modules/game-name-utils.js';
 import { createWishlistState } from '../src/modules/wishlist-state.js';
-import { createWishlistController, getWishlistSearchInput, isWishlistRowVisible, getWishlistSearchResultAppIds } from '../src/modules/wishlist-controller.js';
+import { createWishlistController, getWishlistSearchInput, isWishlistRowVisible, getWishlistSearchResultAppIds, hasWishlistSearchNoResults } from '../src/modules/wishlist-controller.js';
 import { createGameLibraryQueryTools } from '../src/modules/game-library-query.js';
 import { createMetadataRecordTools } from '../src/modules/metadata-record.js';
 import { createBackupDataTools } from '../src/modules/backup-data.js';
@@ -335,6 +335,17 @@ const globalSearchInput = {
 assert.equal(getWishlistSearchInput({ querySelectorAll: () => [globalSearchInput, steamSearchInput] }), steamSearchInput,
   'Wishlist search discovery must ignore Steam global navigation search.');
 assert.equal(getWishlistSearchInput({ querySelectorAll: () => [globalSearchInput] }), null);
+assert.equal(getWishlistSearchInput({
+  querySelector: selector => selector === 'input.QoJP0e0vzFA-' ? steamSearchInput : null,
+  querySelectorAll: () => [globalSearchInput]
+}), steamSearchInput, 'The current Steam wishlist search selector must be preferred.');
+assert.equal(hasWishlistSearchNoResults({
+  querySelector: selector => selector === '.uTozs1Q00-o-' ? {
+    querySelector: childSelector => childSelector === 'h3' ? { textContent: '일치하는 제품이 없습니다.' } : null
+  } : null
+}), true, 'Steam empty-search state must be detected from its explicit result panel.');
+assert.equal(hasWishlistSearchNoResults({ querySelector: () => null }), false);
+
 assert.equal(isWishlistRowVisible({ hidden: true }), false, 'Native hidden rows must not appear in the grid.');
 assert.equal(isWishlistRowVisible({ style: { display: 'none' }, getAttribute: () => null }), false);
 assert.equal(isWishlistRowVisible({ style: {}, getAttribute: name => name === 'aria-hidden' ? 'true' : null }), false);
