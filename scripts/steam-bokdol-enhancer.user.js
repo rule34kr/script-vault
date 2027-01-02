@@ -2,7 +2,7 @@
 // @name         Steam Bokdol Enhancer
 // @name:ko      스팀 복돌 인핸서
 // @namespace    https://github.com/rule34kr/script-vault
-// @version      5.56
+// @version      5.57
 // @updateURL    https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @downloadURL  https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @description     Enhances the Steam Store with interactive game highlighting and a dedicated library for managing marked games. Browse your collection with search, sorting, filters, tag selection, and franchise grouping. Retrieve game details, prices, images, release dates, platforms, developers, and review scores through the Steam Web API. Includes local and cloud backup, restore, and automatic backup support.
@@ -1201,7 +1201,7 @@ function startRuntime() {
             name.textContent = getSteamApiKey() ? '게임 정보를 확인할 수 없습니다.' : 'Steam API 키 설정 필요';
         }
         if (priceLine) updateGamePrice(priceLine, metadata);
-        if (image && fallback) setGameCardImage(image, fallback, appId, metadata);
+        if (image && fallback) ImageLoader.setGameCardImage(image, fallback, appId, metadata);
     }
 
     async function loadMissingGameMetadata(appIds, renderToken) {
@@ -1360,7 +1360,7 @@ function startRuntime() {
             const grid = document.createElement('div');
             grid.className = 'cracked-games-grid';
             appIds.forEach(appId => {
-                const card = buildGameCard(appId, gameMetadataCache[appId]);
+                const card = gameLibraryController.buildGameCard(appId, gameMetadataCache[appId]);
                 crackedGameCardMap.set(String(appId), card);
                 grid.appendChild(card);
             });
