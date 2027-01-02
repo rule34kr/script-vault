@@ -27,7 +27,7 @@
 <summary>
 <img src="assets/icons/steam.png" width="32" height="32" alt="Steam" align="absmiddle">
 <strong> Steam Bokdol Enhancer</strong>
-&nbsp; <img src="https://img.shields.io/badge/v5.62-2563eb?style=flat-square" alt="Version 5.62" align="absmiddle">
+&nbsp; <img src="https://img.shields.io/badge/v5.63-2563eb?style=flat-square" alt="Version 5.63" align="absmiddle">
 </summary>
 
 <p>Steam 상점과 찜 목록에 게임 관리 기능을 추가하는 유저스크립트입니다. 게임을 표시해 별도의 라이브러리에서 관리하고, 게임 정보와 이미지·영상 미리보기를 한곳에서 확인할 수 있습니다.</p>
