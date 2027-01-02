@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="Script Vault — Personal Userscript Collection" width="100%">
+<img src="assets/banner.png" alt="Script Vault — Personal Userscript Collection" width="100%" style="border-radius: 18px;">
 
 <br>
 
@@ -19,40 +19,113 @@
 
 ## ✦ Scripts
 
-<table>
-<tr>
-<td width="76" align="center" valign="top">
-<img src="assets/icons/steam.svg" width="52" height="52" alt="Steam icon">
-</td>
-<td valign="top">
+<details>
+<summary>
+<img src="assets/icons/steam.svg" width="28" height="28" alt="Steam" align="middle">
+<strong> Steam Bokdol Enhancer</strong>
+&nbsp; <img src="https://img.shields.io/badge/v5.58-2563eb?style=flat-square" alt="Version 5.58">
+</summary>
 
-### Steam Bokdol Enhancer
+<br>
 
-[![Version](https://img.shields.io/badge/version-5.58-2563eb?style=flat-square)](https://github.com/rule34kr/script-vault/commits/main/scripts/steam-bokdol-enhancer.user.js)
-[![Platform](https://img.shields.io/badge/platform-Steam-171a21?style=flat-square&logo=steam&logoColor=white)](https://store.steampowered.com/)
+Steam 상점과 찜 목록에 게임 관리 기능을 추가하는 유저스크립트입니다. 게임을 표시해 별도의 라이브러리에서 관리하고, 게임 정보와 이미지·영상 미리보기를 한곳에서 확인할 수 있습니다.
 
-Steam 상점에 게임 하이라이트와 별도의 게임 라이브러리 관리 기능을 추가합니다.
+<div align="center">
 
-- **게임 관리** — 게임 표시·해제, 복돌 게임 라이브러리 및 사용자 지정 게임명 관리
-- **검색 및 탐색** — 검색, 정렬, 가격·장르 필터, 태그 선택 및 프랜차이즈별 그룹화
-- **게임 정보** — Steam Web API 기반 가격, 이미지, 출시일, 플랫폼, 개발사 및 평가 정보
-- **찜 목록** — 찜 목록 카드와 호버 영상 미리보기
-- **백업** — 로컬·클라우드 백업, 복원 및 자동 백업
+[![Install](https://img.shields.io/badge/Install-ScriptCat-16a34a?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js)
+[![View source](https://img.shields.io/badge/View-Source-2563eb?style=for-the-badge&logo=github)](scripts/steam-bokdol-enhancer.user.js)
+[![Version history](https://img.shields.io/badge/Version-History-64748b?style=for-the-badge&logo=git)](https://github.com/rule34kr/script-vault/commits/main/scripts/steam-bokdol-enhancer.user.js)
 
-[![Install with ScriptCat](https://img.shields.io/badge/Install-ScriptCat-16a34a?style=for-the-badge)](https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js)
-[View source](scripts/steam-bokdol-enhancer.user.js) · [Version history](https://github.com/rule34kr/script-vault/commits/main/scripts/steam-bokdol-enhancer.user.js)
+</div>
 
-</td>
-</tr>
-</table>
+### Features
+
+<details>
+<summary><strong>게임 하이라이트 및 복돌 게임 라이브러리</strong></summary>
+
+Steam 상점의 게임을 직접 표시하거나 해제하고, 표시한 게임을 전용 라이브러리에서 관리합니다. 라이브러리에서는 게임 카드와 상세 정보를 한눈에 확인할 수 있으며, 게임별 사용자 지정 이름과 등록일도 관리할 수 있습니다.
+
+- 게임을 복돌 게임 목록에 추가하거나 목록에서 해제
+- 카드에 표시되는 게임 이름을 사용자 지정 이름으로 변경
+- 등록일을 수정하고 등록일 기준으로 정렬
+- 카드의 복돌·정돌 상태를 관리
+- Steam 상점의 게임 페이지와 연결되는 게임 카드 제공
+
+</details>
+
+<details>
+<summary><strong>검색, 정렬 및 필터</strong></summary>
+
+게임이 많아져도 원하는 항목을 빠르게 찾을 수 있도록 라이브러리 탐색 기능을 제공합니다. 검색어와 여러 필터를 조합해 목록을 좁히고, 선호하는 기준으로 정렬할 수 있습니다.
+
+- 게임 이름을 이용한 검색
+- 가격 및 장르 등 게임 속성에 따른 필터링
+- 정렬 기준과 표시 설정 저장
+- Steam 태그 선택을 통한 세부 분류
+- 프랜차이즈별 그룹화로 관련 게임을 함께 탐색
+
+</details>
+
+<details>
+<summary><strong>Steam 게임 정보 및 이미지</strong></summary>
+
+Steam Web API와 상점 정보를 이용해 게임 카드에 필요한 메타데이터를 가져옵니다. 이미지 로딩은 요청 중복을 줄이고, 실패한 이미지에 대한 대체 경로를 처리하도록 구성되어 있습니다.
+
+- 게임 가격과 평가 정보 표시
+- 게임 이미지, 출시일, 개발사 및 지원 플랫폼 정보
+- Steam 태그와 관련 메타데이터 표시
+- 이미지 로딩 실패 시 대체 이미지 경로 처리
+- 반복되는 메타데이터 요청의 중복 실행 방지
+
+</details>
+
+<details>
+<summary><strong>Steam 찜 목록 및 영상 미리보기</strong></summary>
+
+Steam 찜 목록을 스크립트가 읽어 카드 형태로 표시하고, 게임 정보를 더 편리하게 확인할 수 있도록 보조 기능을 제공합니다. 지원되는 게임은 카드에 마우스를 올렸을 때 영상 미리보기를 재생합니다.
+
+- 찜 목록 게임 카드 생성 및 갱신
+- 카드에서 찜 해제 동작 지원
+- Steam 기본 찜 목록 동작과 연동
+- 게임별 영상 호버 미리보기
+- 페이지 변경 및 목록 갱신 감지
+
+</details>
+
+<details>
+<summary><strong>백업 및 복원</strong></summary>
+
+게임 목록과 설정을 보존할 수 있도록 로컬 및 클라우드 백업 기능을 제공합니다. 수동 백업뿐 아니라 자동 백업도 지원하며, 기존 백업 데이터를 다시 불러올 수 있습니다.
+
+- 로컬 JSON 파일로 데이터 내보내기 및 가져오기
+- 연결된 클라우드 저장소에 백업 업로드
+- 클라우드 백업 목록 확인 및 복원
+- 자동 백업과 마지막 백업 시각 관리
+- 기존 백업 데이터 구조와 호환되는 복원 처리
+
+</details>
+
+<details>
+<summary><strong>설정 및 데이터 관리</strong></summary>
+
+라이브러리 표시 방식과 데이터 관리에 필요한 설정을 조정할 수 있습니다. 사용자 설정은 유저스크립트 관리자의 저장 공간에 보관됩니다.
+
+- 라이브러리 정렬 및 표시 설정
+- Steam Web API 키 설정
+- 게임 메타데이터 및 사용자 지정 정보 저장
+- 백업·복원 기능과 연동되는 데이터 관리
+
+</details>
+
+</details>
 
 ---
 
 ## ⇩ Installation
 
 1. 브라우저에 [ScriptCat](https://scriptcat.org/) 또는 호환되는 유저스크립트 관리자를 설치합니다.
-2. 위 스크립트의 **Install with ScriptCat** 링크를 엽니다.
-3. 관리자 화면에서 설치를 확인합니다.
+2. 위 **Install** 버튼을 누릅니다.
+3. 유저스크립트 관리자에서 설치를 확인합니다.
 4. Steam 상점을 새로고침합니다.
 
 > 다른 유저스크립트 관리자에서도 배포 URL을 직접 열어 설치할 수 있습니다.
@@ -61,8 +134,8 @@ Steam 상점에 게임 하이라이트와 별도의 게임 라이브러리 관�
 
 스크립트에는 `@updateURL` 및 `@downloadURL`이 설정되어 있습니다. 유저스크립트 관리자의 업데이트 확인 기능을 사용하면 최신 배포본을 받을 수 있습니다.
 
-- [Latest release script](https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js)
-- [All script revisions](https://github.com/rule34kr/script-vault/commits/main/scripts/steam-bokdol-enhancer.user.js)
+- [최신 스크립트 다운로드](https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js)
+- [버전별 변경 이력](https://github.com/rule34kr/script-vault/commits/main/scripts/steam-bokdol-enhancer.user.js)
 
 ## ⚙ Requirements
 
