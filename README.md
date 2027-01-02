@@ -19,6 +19,10 @@
 
 ## ✦ Scripts
 
+<table>
+<tr>
+<td>
+
 <details>
 <summary>
 <img src="assets/icons/steam.png" width="32" height="32" alt="Steam" align="middle">
@@ -110,6 +114,10 @@
 </details>
 
 </details>
+
+</td>
+</tr>
+</table>
 
 ---
 
