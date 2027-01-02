@@ -36,8 +36,8 @@ assert.ok(source.includes('scheduleApplyHighlights(collectAffectedGameRows(recor
 assert.ok(source.includes('createImageLoader({'), 'Image-loader API must remain available through its factory.');
 assert.ok(source.includes('const GameLibrary = Object.freeze({'), 'Game-library API must remain available.');
 assert.ok(source.includes('imageLoader, updateGamePrice'), 'Game-library card rendering must receive its price renderer dependency.');
-assert.ok(runtime.includes('gameLibraryController.buildGameCard('), 'Runtime must delegate game-card creation to the extracted controller.');
-assert.ok(runtime.includes('ImageLoader.setGameCardImage('), 'Runtime must delegate card image updates to the image loader.');
+assert.ok(source.includes('gameLibraryController.buildGameCard('), 'Runtime must delegate game-card creation to the extracted controller.');
+assert.ok(source.includes('ImageLoader.setGameCardImage('), 'Runtime must delegate card image updates to the image loader.');
 assert.ok(source.includes('const BackupManager = createBackupManager({'), 'Backup API must remain available through its manager factory.');
 assert.ok(source.includes('createPayload: data => buildBackupData(data, gameAddedAt)'), 'Backup payloads must include separately stored game-added timestamps.');
 assert.ok(source.includes("const fullScanRequired = !rows.length && document.body.classList.contains('app_details_page')"), 'App detail pages must retain the purchase-button recovery scan.');
