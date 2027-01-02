@@ -15,7 +15,7 @@ for (const selector of ['.manual-highlight', '.highlight-check-btn', '#global_he
   assert.ok(source.includes(selector), 'Feature style selector must remain in the generated bundle: ' + selector);
 }
 assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
-assert.match(source, /^\/\/ @version\s+5.57\s*$/m, 'Expected release version 5.57.');
+assert.match(source, /^\/\/ @version\s+5.58\s*$/m, 'Expected release version 5.58.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
 assert.ok(source.includes('startRuntime();'), 'The bundled ESM runtime must be started.');
 assert.equal(source.split('GM_xmlhttpRequest({').length - 1, 1, 'Only metadata requests use GM_xmlhttpRequest; wishlist actions use native Steam controls.');
@@ -57,6 +57,8 @@ assert.ok(!source.includes('modifySteamWishlist') && !source.includes('removefro
 assert.ok(source.includes('sbe-wishlist-card-original-price'), 'Wishlist prices must display the crossed-out original price.');
 assert.ok(source.includes('metadata.initial_formatted'), 'Wishlist prices must use the original formatted price metadata.');
 assert.ok(source.includes('getWishlistVideoUrl'), 'Wishlist cards must support Steam trailer hover previews.');
+assert.ok(source.includes("previewVideo.disablePictureInPicture = true"), 'Wishlist hover previews must disable the browser picture-in-picture overlay.');
+assert.ok(source.includes("previewVideo.setAttribute('disablepictureinpicture', '')"), 'Wishlist hover previews must expose the PiP disable attribute.');
 assert.ok(source.includes('include_trailers: true'), 'Steam StoreBrowse metadata must include trailer assets.');
 assert.ok(source.includes("(apiKey ? 'key=' + encodeURIComponent(apiKey) + '&' : '')"), 'Steam StoreBrowse metadata must work without a Web API key.');
 assert.ok(source.includes('microtrailer_url: microtrailerUrl'), 'Wishlist preview URL must be read from StoreBrowse microtrailer metadata.');

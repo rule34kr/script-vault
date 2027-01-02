@@ -178,6 +178,11 @@ const WISHLIST_GRID_ROOT_ID = 'sbe-wishlist-grid-root';
                 if (!videoUrl || !pointerInside || !imageWrap.isConnected) return;
                 previewVideo = document.createElement('video');
                 previewVideo.className = 'sbe-wishlist-card-preview';
+                // Prevent Chromium/Edge from injecting its hover PiP overlay on this decorative preview.
+                previewVideo.disablePictureInPicture = true;
+                previewVideo.setAttribute('disablepictureinpicture', '');
+                previewVideo.disableRemotePlayback = true;
+                previewVideo.setAttribute('disableremoteplayback', '');
                 previewVideo.muted = true;
                 previewVideo.loop = true;
                 previewVideo.autoplay = true;
