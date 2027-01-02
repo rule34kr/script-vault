@@ -130,7 +130,7 @@
 
 > 다른 유저스크립트 관리자에서도 배포 URL을 직접 열어 설치할 수 있습니다.
 
-## ↻ Updates
+<h2><img src="assets/icons/updates.svg" width="22" height="22" align="absmiddle" alt=""> Updates</h2>
 
 스크립트에는 `@updateURL` 및 `@downloadURL`이 설정되어 있습니다. 유저스크립트 관리자의 업데이트 확인 기능을 사용하면 최신 배포본을 받을 수 있습니다.
 
