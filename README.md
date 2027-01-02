@@ -17,7 +17,7 @@
 
 ---
 
-## ✦ Scripts
+<h2><img src="assets/icons/scripts.svg" width="22" height="22" align="absmiddle" alt=""> Scripts</h2>
 
 <table>
 <tr>
@@ -25,9 +25,9 @@
 
 <details>
 <summary>
-<img src="assets/icons/steam.png" width="32" height="32" alt="Steam" align="middle">
+<img src="assets/icons/steam.png" width="32" height="32" alt="Steam" align="absmiddle">
 <strong> Steam Bokdol Enhancer</strong>
-&nbsp; <img src="https://img.shields.io/badge/v5.58-2563eb?style=flat-square" alt="Version 5.58">
+&nbsp; <img src="https://img.shields.io/badge/v5.58-2563eb?style=flat-square" alt="Version 5.58" align="absmiddle">
 </summary>
 
 <p>Steam 상점과 찜 목록에 게임 관리 기능을 추가하는 유저스크립트입니다. 게임을 표시해 별도의 라이브러리에서 관리하고, 게임 정보와 이미지·영상 미리보기를 한곳에서 확인할 수 있습니다.</p>
@@ -121,7 +121,7 @@
 
 ---
 
-## ⇩ Installation
+<h2><img src="assets/icons/installation.svg" width="22" height="22" align="absmiddle" alt=""> Installation</h2>
 
 1. 브라우저에 [ScriptCat](https://scriptcat.org/) 또는 호환되는 유저스크립트 관리자를 설치합니다.
 2. 위 **Install** 버튼을 누릅니다.
@@ -137,7 +137,7 @@
 - [최신 스크립트 다운로드](https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js)
 - [버전별 변경 이력](https://github.com/rule34kr/script-vault/commits/main/scripts/steam-bokdol-enhancer.user.js)
 
-## ⚙ Requirements
+<h2><img src="assets/icons/requirements.svg" width="22" height="22" align="absmiddle" alt=""> Requirements</h2>
 
 - Chromium 기반 브라우저 또는 유저스크립트 관리자가 지원되는 브라우저
 - [ScriptCat](https://scriptcat.org/) 또는 호환되는 유저스크립트 관리자
