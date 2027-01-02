@@ -359,10 +359,17 @@ const WISHLIST_GRID_ROOT_ID = 'sbe-wishlist-grid-root';
             // In that state, the explicit empty-result panel is authoritative: never fall
             // back to the session's unfiltered wishlist IDs.
             const searchHasNoResults = searchActive && hasWishlistSearchNoResults(document);
+            // Steam's native sort controls reorder the original rows. Mirror that DOM order
+            // instead of the order in which app IDs were first discovered during this session.
+            const nativeSortedAppIds = rows.map(getWishlistAppId).filter(Boolean);
+            const orderedWishlistAppIds = [
+                ...nativeSortedAppIds,
+                ...[...wishlistSessionAppIds].filter(appId => !nativeSortedAppIds.includes(appId))
+            ];
             const matchingAppIds = searchActive
                 ? (searchHasNoResults ? [] : getWishlistSearchResultAppIds(rows, getWishlistAppId, row =>
                     isWishlistRowVisible(row, window.getComputedStyle?.bind(window))))
-                : [...wishlistSessionAppIds];
+                : orderedWishlistAppIds;
             const appIds = matchingAppIds.filter(appId => !wishlistRemovedAppIds.has(appId));
             const existing = new Map(Array.from(grid.querySelectorAll('.sbe-wishlist-card')).map(card => [card.dataset.appId, card]));
             appIds.forEach(appId => {
