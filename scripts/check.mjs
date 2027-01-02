@@ -15,7 +15,7 @@ for (const selector of ['.manual-highlight', '.highlight-check-btn', '#global_he
   assert.ok(source.includes(selector), 'Feature style selector must remain in the generated bundle: ' + selector);
 }
 assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
-assert.match(source, /^\/\/ @version\s+5.62\s*$/m, 'Expected release version 5.62.');
+assert.match(source, /^\/\/ @version\s+5.63\s*$/m, 'Expected release version 5.63.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
 assert.ok(source.includes('startRuntime();'), 'The bundled ESM runtime must be started.');
 assert.equal(source.split('GM_xmlhttpRequest({').length - 1, 1, 'Only metadata requests use GM_xmlhttpRequest; wishlist actions use native Steam controls.');
@@ -115,3 +115,8 @@ assert.ok(source.includes('createBackupManager({'), 'Runtime must use the isolat
 assert.ok(backupManagerSource.includes("path:backupFileName"), 'Cloud backup must preserve the existing filename path.');
 assert.ok(backupManagerSource.includes('autoBackupInProgress'), 'Automatic backup must keep its in-flight guard.');
 assert.ok(backupManagerSource.includes('steam_web_api_key_input'), 'Settings panel must retain the Steam API key editor.');
+
+assert.ok(source.includes('const status = createGameStatusButton('), 'Game detail status buttons must use the injected game-library factory.');
+assert.ok(source.includes("#add_to_wishlist_area"), 'Game detail status buttons must support the wishlist-area fallback.');
+assert.ok(source.includes('const nativeSortedAppIds = rows.map(getWishlistAppId)'), 'Wishlist grid must follow Steam native sort order.');
+assert.ok(source.includes('text-align: center !important;'), 'Custom status button labels must remain centered.');
