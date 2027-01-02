@@ -51,15 +51,26 @@ export function createHighlightController({ document, window, highlightedGames, 
         });
 
         if (isAppPage) {
-            const appId = window.location.pathname.split('/')[2];
-            const queueBtn = document.querySelector('a.btnv6_blue_hoverfade.btn_medium.right.responsive_hidden');
-            if (queueBtn && !document.getElementById('manual_buy_btn')) {
-                const status = GameLibrary.createGameStatusButton(
+            const appId = window.location.pathname.match(/^\\/app\\/(\\d+)/)?.[1];
+            if (appId && !document.getElementById('manual_buy_btn')) {
+                const status = createGameStatusButton(
                     appId,
                     'btnv6_blue_hoverfade btn_medium responsive_hidden btn_buy_custom'
                 );
                 status.button.id = 'manual_buy_btn';
-                queueBtn.parentNode.insertBefore(status.button, queueBtn);
+
+                // Steam varies the detail-page purchase layout by product and viewport.
+                // Prefer the original action row, then fall back to the wishlist/purchase area.
+                const queueButton = document.querySelector('a.btnv6_blue_hoverfade.btn_medium.right.responsive_hidden');
+                const wishlistArea = document.querySelector('#add_to_wishlist_area');
+                const purchaseArea = document.querySelector('#game_area_purchase, #game_area_purchase_game, .game_area_purchase');
+                if (queueButton?.parentNode) {
+                    queueButton.parentNode.insertBefore(status.button, queueButton);
+                } else if (wishlistArea?.parentNode) {
+                    wishlistArea.parentNode.insertBefore(status.button, wishlistArea);
+                } else if (purchaseArea) {
+                    purchaseArea.appendChild(status.button);
+                }
             }
         }
     }
