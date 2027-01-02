@@ -26,10 +26,6 @@
 &nbsp; <img src="https://img.shields.io/badge/v5.58-2563eb?style=flat-square" alt="Version 5.58">
 </summary>
 
-<table>
-<tr>
-<td bgcolor="#10243b">
-
 <p>Steam 상점과 찜 목록에 게임 관리 기능을 추가하는 유저스크립트입니다. 게임을 표시해 별도의 라이브러리에서 관리하고, 게임 정보와 이미지·영상 미리보기를 한곳에서 확인할 수 있습니다.</p>
 
 <div align="center">
@@ -112,10 +108,6 @@
 <li>백업·복원 기능과 연동되는 데이터 관리</li>
 </ul>
 </details>
-
-</td>
-</tr>
-</table>
 
 </details>
 
