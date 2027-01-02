@@ -371,7 +371,7 @@ const WISHLIST_GRID_ROOT_ID = 'sbe-wishlist-grid-root';
                 if (current && current.dataset.metadataVersion !== String(gameMetadataCache[appId]?.cachedAt || 0)) {
                     current.dataset.metadataVersion = String(gameMetadataCache[appId]?.cachedAt || 0);
                 }
-                // appendChild also moves existing cards, restoring Steam's original order
+                // appendChild moves existing cards too, restoring Steam's original order
                 // after a filtered search has temporarily removed preceding cards.
                 grid.appendChild(card);
                 existing.delete(appId);
