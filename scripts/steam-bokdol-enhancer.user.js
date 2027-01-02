@@ -2,7 +2,7 @@
 // @name         Steam Bokdol Enhancer
 // @name:ko      스팀 복돌 인핸서
 // @namespace    https://github.com/rule34kr/script-vault
-// @version      5.58
+// @version      5.59
 // @updateURL    https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @downloadURL  https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @description     Enhances the Steam Store with interactive game highlighting and a dedicated library for managing marked games. Browse your collection with search, sorting, filters, tag selection, and franchise grouping. Retrieve game details, prices, images, release dates, platforms, developers, and review scores through the Steam Web API. Includes local and cloud backup, restore, and automatic backup support.
@@ -1591,6 +1591,7 @@ const WISHLIST_GRID_ROOT_ID = 'sbe-wishlist-grid-root';
     let wishlistGridRenderTimer = null;
     let wishlistGridBusy = false;
     let wishlistClickHandlerInstalled = false;
+    let wishlistSearchListenersInstalled = false;
     const {
         sessionAppIds: wishlistSessionAppIds,
         rowsByAppId: wishlistRowsByAppId,
@@ -1922,7 +1923,13 @@ const WISHLIST_GRID_ROOT_ID = 'sbe-wishlist-grid-root';
             if (root.parentElement !== host || (anchor !== root && root.nextElementSibling !== anchor)) host.insertBefore(root, anchor);
 
             const grid = root.querySelector('.sbe-wishlist-grid');
-            const appIds = [...wishlistSessionAppIds].filter(appId => !wishlistRemovedAppIds.has(appId));
+            const searchInput = getWishlistSearchInput(document);
+            const searchActive = typeof searchInput?.value === 'string' && searchInput.value.trim().length > 0;
+            const matchingAppIds = searchActive
+                ? getWishlistSearchResultAppIds(rows, getWishlistAppId, row =>
+                    isWishlistRowVisible(row, window.getComputedStyle?.bind(window)))
+                : [...wishlistSessionAppIds];
+            const appIds = matchingAppIds.filter(appId => !wishlistRemovedAppIds.has(appId));
             const existing = new Map(Array.from(grid.querySelectorAll('.sbe-wishlist-card')).map(card => [card.dataset.appId, card]));
             appIds.forEach(appId => {
                 const current = existing.get(appId);
@@ -1934,8 +1941,7 @@ const WISHLIST_GRID_ROOT_ID = 'sbe-wishlist-grid-root';
             });
             existing.forEach(card => card.remove());
 
-            if (droppable) droppable.classList.add('sbe-wishlist-native-hidden');
-            else rows.forEach(row => row.classList.add('sbe-wishlist-native-hidden'));
+            hideNativeWishlistList(droppable, rows);
             const token = ++wishlistGridRenderToken;
             loadWishlistMetadata(appIds, token);
         } finally {
@@ -1943,27 +1949,69 @@ const WISHLIST_GRID_ROOT_ID = 'sbe-wishlist-grid-root';
         }
     }
 
-    function scheduleWishlistGridRender() {
+    function hideNativeWishlistList(droppable = document.querySelector('[data-rfd-droppable-id="droppable"]'), rows = getWishlistRows()) {
+        if (droppable) {
+            droppable.classList.add('sbe-wishlist-native-hidden');
+            return;
+        }
+        rows.forEach(row => row.classList.add('sbe-wishlist-native-hidden'));
+    }
+
+    function scheduleWishlistGridRender(delayMs = 180) {
         if (!isWishlistPage()) return;
         if (wishlistGridRenderTimer !== null) window.clearTimeout(wishlistGridRenderTimer);
         wishlistGridRenderTimer = window.setTimeout(() => {
             wishlistGridRenderTimer = null;
             renderWishlistGrid();
-        }, 180);
+        }, delayMs);
+    }
+
+    function installWishlistSearchListeners() {
+        if (wishlistSearchListenersInstalled || typeof document.addEventListener !== 'function') return;
+        const handleSearchEvent = event => {
+            const searchInput = getWishlistSearchInput(document);
+            if (!searchInput || event.target !== searchInput) return;
+            // Steam owns the matching rules. Wait for its input/IME handler to update native rows.
+            scheduleWishlistGridRender(260);
+        };
+        ['input', 'change', 'compositionstart', 'compositionupdate', 'compositionend'].forEach(eventName => {
+            document.addEventListener(eventName, handleSearchEvent, true);
+        });
+        wishlistSearchListenersInstalled = true;
     }
 
     function initWishlistGrid() {
         if (!isWishlistPage()) return;
+        installWishlistSearchListeners();
         renderWishlistGrid();
         if (wishlistGridObserver) wishlistGridObserver.disconnect();
         wishlistGridObserver = new MutationObserver(records => {
             const selector = '[data-rfd-draggable-id^="WishlistItem-"], [data-rfd-droppable-id="droppable"], .as-note[data-appid], .wishlist_row';
-            const hasWishlistItems = records.some(record => [...record.addedNodes, ...record.removedNodes].some(node =>
-                node.nodeType === 1 && (node.matches?.(selector) || node.querySelector?.(selector))
-            ));
-            if (hasWishlistItems) scheduleWishlistGridRender();
+            const rowSelector = '[data-rfd-draggable-id^="WishlistItem-"], #wishlist_ctn .wishlist_row';
+            const hasWishlistItems = records.some(record => {
+                if (record.type === 'attributes') {
+                    const target = record.target;
+                    if (target.matches?.('[data-rfd-droppable-id="droppable"]')) {
+                        return !target.classList?.contains('sbe-wishlist-native-hidden');
+                    }
+                    return !!(target.matches?.(rowSelector) || target.closest?.(rowSelector));
+                }
+                return [...record.addedNodes, ...record.removedNodes].some(node =>
+                    node.nodeType === 1 && (node.matches?.(selector) || node.querySelector?.(selector))
+                );
+            });
+            if (hasWishlistItems) {
+                // A React refresh can replace the hidden native list. Hide it synchronously in this observer.
+                hideNativeWishlistList();
+                scheduleWishlistGridRender(120);
+            }
         });
-        wishlistGridObserver.observe(document.body, { childList: true, subtree: true });
+        wishlistGridObserver.observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['class', 'style', 'hidden', 'aria-hidden']
+        });
     }
     return Object.freeze({
         isWishlistPage,
@@ -1972,6 +2020,48 @@ const WISHLIST_GRID_ROOT_ID = 'sbe-wishlist-grid-root';
         renderWishlistGrid,
         scheduleWishlistGridRender
     });
+}
+
+function getWishlistSearchInput(document) {
+    const inputs = Array.from(document?.querySelectorAll?.('input') || []);
+    return inputs.find(input => {
+        const attributes = [
+            input.id,
+            input.name,
+            input.className,
+            input.placeholder,
+            input.getAttribute?.('aria-label'),
+            input.getAttribute?.('title')
+        ].map(value => String(value || '')).join(' ').toLowerCase();
+        if (/store_nav_search|global_header/.test(attributes)) return false;
+        if (input.closest?.('#global_header, #store_nav_search_form, #store_nav_search')) return false;
+        return input.type === 'search' || /wishlist|wish_list|찜|search|검색/.test(attributes);
+    }) || null;
+}
+
+function isWishlistRowVisible(row, getComputedStyle) {
+    if (!row || row.hidden || row.getAttribute?.('aria-hidden') === 'true') return false;
+    const inlineStyle = row.style || {};
+    if (inlineStyle.display === 'none' || inlineStyle.visibility === 'hidden') return false;
+    if (typeof getComputedStyle === 'function') {
+        try {
+            const computedStyle = getComputedStyle(row);
+            if (computedStyle?.display === 'none' || computedStyle?.visibility === 'hidden') return false;
+        } catch {
+            // A detached row or cross-realm style lookup must not break wishlist rendering.
+        }
+    }
+    return true;
+}
+
+function getWishlistSearchResultAppIds(rows, getAppId, isVisible) {
+    const appIds = new Set();
+    for (const row of rows || []) {
+        if (!isVisible(row)) continue;
+        const appId = getAppId(row);
+        if (appId) appIds.add(String(appId));
+    }
+    return [...appIds];
 }
 
 // Bundled from src/modules/highlight-controller.js
@@ -2062,7 +2152,8 @@ function createWishlistState() {
 function getWishlistRows(document) {
     const modernRows = Array.from(document.querySelectorAll('[data-rfd-draggable-id^="WishlistItem-"]'))
         .filter(item => item.querySelector('.as-note[data-appid]'));
-    if (modernRows.length) return modernRows;
+    const modernWishlistContainer = document.querySelector?.('[data-rfd-droppable-id="droppable"]');
+    if (modernRows.length || modernWishlistContainer) return modernRows;
     return Array.from(document.querySelectorAll('#wishlist_ctn .wishlist_row[data-app-id], #wishlist_ctn .wishlist_row[data-appid]'));
 }
 function getWishlistAppId(row) {
