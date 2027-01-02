@@ -2,7 +2,7 @@
 // @name         Steam Bokdol Enhancer
 // @name:ko      스팀 복돌 인핸서
 // @namespace    https://github.com/rule34kr/script-vault
-// @version      5.61
+// @version      5.62
 // @updateURL    https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @downloadURL  https://raw.githubusercontent.com/rule34kr/script-vault/main/scripts/steam-bokdol-enhancer.user.js
 // @description     Enhances the Steam Store with interactive game highlighting and a dedicated library for managing marked games. Browse your collection with search, sorting, filters, tag selection, and franchise grouping. Retrieve game details, prices, images, release dates, platforms, developers, and review scores through the Steam Web API. Includes local and cloud backup, restore, and automatic backup support.
@@ -1941,7 +1941,7 @@ const WISHLIST_GRID_ROOT_ID = 'sbe-wishlist-grid-root';
                 if (current && current.dataset.metadataVersion !== String(gameMetadataCache[appId]?.cachedAt || 0)) {
                     current.dataset.metadataVersion = String(gameMetadataCache[appId]?.cachedAt || 0);
                 }
-                // appendChild also moves existing cards, restoring Steam's original order
+                // appendChild repositions existing cards to Steam's original wishlist order
                 // after a filtered search has temporarily removed preceding cards.
                 grid.appendChild(card);
                 existing.delete(appId);
