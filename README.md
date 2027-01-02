@@ -143,13 +143,13 @@
 - [ScriptCat](https://scriptcat.org/) 또는 호환되는 유저스크립트 관리자
 - Steam Web API 기능을 사용하려면 [Steam Web API Key](https://steamcommunity.com/dev)가 필요합니다.
 
-## ◈ Data & Privacy
+<h2><img src="assets/icons/privacy.svg" width="22" height="22" align="absmiddle" alt=""> Data &amp; Privacy</h2>
 
 - 설정과 게임 데이터는 유저스크립트 관리자의 저장 공간에 보관됩니다.
 - 클라우드 백업 기능을 사용할 때는 사용자가 연결한 저장소로 백업 데이터가 전송됩니다.
 - 스크립트 제거 또는 브라우저·관리자 데이터 초기화 전에는 필요한 데이터를 백업하세요.
 
-## License
+<h2><img src="assets/icons/license.svg" width="22" height="22" align="absmiddle" alt=""> License</h2>
 
 각 스크립트의 라이선스와 사용 조건은 해당 파일의 UserScript 메타데이터 및 코드에 따릅니다. 별도 명시가 없는 경우 저장소 전체에 동일한 라이선스가 적용된다고 간주하지 마세요.
 
