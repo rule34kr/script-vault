@@ -38,7 +38,7 @@ function resolveEntryModules() {
 
 export function createBundle() {
   const metadata = readFileSync(resolve(root, 'src/userscript-header.txt'), 'utf8');
-  if (!/^\/\/ @version\s+5.61\s*$/m.test(metadata)) {
+  if (!/^\/\/ @version\s+5.62\s*$/m.test(metadata)) {
     throw new Error('Unexpected userscript version; update the version assertion before building.');
   }
   if (!metadata.startsWith('// ==UserScript==') || !metadata.includes('// ==/UserScript==')) {
