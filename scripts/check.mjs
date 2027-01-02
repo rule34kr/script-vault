@@ -51,7 +51,7 @@ assert.ok(source.includes("label?.textContent.trim() === '삭제'"), 'Wishlist r
 assert.ok(source.includes('nativeButton.click();'), 'Wishlist removal must invoke the original Steam button click handler.');
 assert.ok(source.includes('wishlistSessionAppIds.delete(id);'), 'Wishlist removal must immediately remove the custom card from the current session.');
 assert.ok(source.includes('?.remove();'), 'Wishlist removal must remove the rendered game card immediately.');
-assert.ok(source.includes('[...wishlistSessionAppIds].filter(appId => !wishlistRemovedAppIds.has(appId))'), 'Removed wishlist cards must stay hidden during subsequent grid renders.');
+assert.ok(source.includes('const matchingAppIds = searchActive') && source.includes('matchingAppIds.filter(appId => !wishlistRemovedAppIds.has(appId))'), 'Removed wishlist cards must stay hidden during subsequent grid renders and search results.');
 assert.ok(source.includes('PENDING_NATIVE_WISHLIST_ADD_KEY'), 'Wishlist re-add must continue through Steam’s native add button.');
 assert.ok(!source.includes('modifySteamWishlist') && !source.includes('removefromwishlist'), 'Wishlist actions must not send custom API requests.');
 assert.ok(source.includes('sbe-wishlist-card-original-price'), 'Wishlist prices must display the crossed-out original price.');
