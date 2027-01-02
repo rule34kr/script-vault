@@ -27,7 +27,7 @@
 <summary>
 <img src="assets/icons/steam.png" width="32" height="32" alt="Steam" align="absmiddle">
 <strong> Steam Bokdol Enhancer</strong>
-&nbsp; <img src="https://img.shields.io/badge/v5.58-2563eb?style=flat-square" alt="Version 5.58" align="absmiddle">
+&nbsp; <img src="https://img.shields.io/badge/v5.59-2563eb?style=flat-square" alt="Version 5.59" align="absmiddle">
 </summary>
 
 <p>Steam 상점과 찜 목록에 게임 관리 기능을 추가하는 유저스크립트입니다. 게임을 표시해 별도의 라이브러리에서 관리하고, 게임 정보와 이미지·영상 미리보기를 한곳에서 확인할 수 있습니다.</p>
@@ -83,9 +83,10 @@
 <p>Steam 찜 목록을 카드 형태로 표시해 게임 정보를 편리하게 확인할 수 있습니다. 지원되는 게임은 카드에 마우스를 올렸을 때 영상 미리보기를 재생하며, 찜 해제와 목록 갱신도 지원합니다.</p>
 <ul>
 <li>찜 목록 게임 카드 생성 및 갱신</li>
-<li>카드에서 찜 해제 동작 지원</li>
-<li>Steam 기본 찜 목록 동작과 연동</li>
-<li>게임별 영상 호버 미리보기</li>
+<li>Steam 기본 검색 결과와 카드 그리드 동기화</li>
+<li>검색어 입력 및 한글 IME 조합 중 검색 결과 갱신</li>
+<li>검색어 삭제 시 전체 찜 목록 복원</li>
+<li>카드에서 찜 해제 동작 및 게임별 영상 호버 미리보기</li>
 <li>페이지 변경 및 목록 갱신 감지</li>
 </ul>
 </details>
