@@ -945,7 +945,7 @@ export function startRuntime() {
             name.textContent = getSteamApiKey() ? '게임 정보를 확인할 수 없습니다.' : 'Steam API 키 설정 필요';
         }
         if (priceLine) updateGamePrice(priceLine, metadata);
-        if (image && fallback) setGameCardImage(image, fallback, appId, metadata);
+        if (image && fallback) ImageLoader.setGameCardImage(image, fallback, appId, metadata);
     }
 
     async function loadMissingGameMetadata(appIds, renderToken) {
@@ -1104,7 +1104,7 @@ export function startRuntime() {
             const grid = document.createElement('div');
             grid.className = 'cracked-games-grid';
             appIds.forEach(appId => {
-                const card = buildGameCard(appId, gameMetadataCache[appId]);
+                const card = gameLibraryController.buildGameCard(appId, gameMetadataCache[appId]);
                 crackedGameCardMap.set(String(appId), card);
                 grid.appendChild(card);
             });
