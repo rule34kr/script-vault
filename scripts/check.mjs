@@ -15,7 +15,7 @@ for (const selector of ['.manual-highlight', '.highlight-check-btn', '#global_he
   assert.ok(source.includes(selector), 'Feature style selector must remain in the generated bundle: ' + selector);
 }
 assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
-assert.match(source, /^\/\/ @version\s+5.61\s*$/m, 'Expected release version 5.61.');
+assert.match(source, /^\/\/ @version\s+5.62\s*$/m, 'Expected release version 5.62.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
 assert.ok(source.includes('startRuntime();'), 'The bundled ESM runtime must be started.');
 assert.equal(source.split('GM_xmlhttpRequest({').length - 1, 1, 'Only metadata requests use GM_xmlhttpRequest; wishlist actions use native Steam controls.');
