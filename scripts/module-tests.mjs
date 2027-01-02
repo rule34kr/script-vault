@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { containsHangul, isValidGameName } from '../src/modules/game-name-utils.js';
 import { createWishlistState } from '../src/modules/wishlist-state.js';
-import { createWishlistController } from '../src/modules/wishlist-controller.js';
+import { createWishlistController, getWishlistSearchInput, isWishlistRowVisible, getWishlistSearchResultAppIds } from '../src/modules/wishlist-controller.js';
 import { createGameLibraryQueryTools } from '../src/modules/game-library-query.js';
 import { createMetadataRecordTools } from '../src/modules/metadata-record.js';
 import { createBackupDataTools } from '../src/modules/backup-data.js';
@@ -284,6 +284,10 @@ const fakeDocument = {
 };
 assert.deepEqual(getWishlistRows(fakeDocument), [modernRow], 'Modern Steam wishlist rows take precedence when present.');
 assert.deepEqual(selectorCalls, ['[data-rfd-draggable-id^="WishlistItem-"]']);
+assert.deepEqual(getWishlistRows({
+  querySelectorAll: selector => selector.includes('[data-rfd-draggable-id') ? [] : [legacyRow],
+  querySelector: selector => selector === '[data-rfd-droppable-id="droppable"]' ? {} : null
+}), [], 'An empty modern search result must not fall back to stale legacy rows.');
 assert.deepEqual(getWishlistRows({ querySelectorAll: selector => selector.includes('#wishlist_ctn') ? [legacyRow] : [] }), [legacyRow],
   'Legacy wishlist rows remain supported when modern rows are absent.');
 assert.equal(getWishlistAppId(modernRow), '570', 'Modern app IDs come from Steam note data.');
@@ -299,6 +303,34 @@ const unrelatedButton = { closest: () => null, querySelector: () => ({ textConte
 assert.equal(findNativeWishlistRemoveControl({ querySelectorAll: () => [customDelete, unrelatedButton, nativeDelete] }), nativeDelete,
   'Only Steam native delete controls may be invoked.');
 assert.equal(findNativeWishlistRemoveControl(null), null);
+
+const steamSearchInput = {
+  id: 'wishlist_search_input', type: 'text', value: '프로스트펑크',
+  name: '', className: '', placeholder: 'Search wishlist',
+  getAttribute: () => null, closest: () => null
+};
+const globalSearchInput = {
+  id: 'store_nav_search_term', type: 'search', value: '',
+  name: '', className: '', placeholder: '',
+  getAttribute: () => null, closest: () => null
+};
+assert.equal(getWishlistSearchInput({ querySelectorAll: () => [globalSearchInput, steamSearchInput] }), steamSearchInput,
+  'Wishlist search discovery must ignore Steam global navigation search.');
+assert.equal(getWishlistSearchInput({ querySelectorAll: () => [globalSearchInput] }), null);
+assert.equal(isWishlistRowVisible({ hidden: true }), false, 'Native hidden rows must not appear in the grid.');
+assert.equal(isWishlistRowVisible({ style: { display: 'none' }, getAttribute: () => null }), false);
+assert.equal(isWishlistRowVisible({ style: {}, getAttribute: name => name === 'aria-hidden' ? 'true' : null }), false);
+assert.equal(isWishlistRowVisible({ style: {}, getAttribute: () => null }, () => ({ display: 'none', visibility: 'visible' })), false);
+assert.equal(isWishlistRowVisible({ style: {}, getAttribute: () => null }, () => ({ display: 'block', visibility: 'visible' })), true);
+const searchRows = [
+  { appId: '10', visible: true },
+  { appId: '20', visible: false },
+  { appId: '30', visible: true }
+];
+assert.deepEqual(getWishlistSearchResultAppIds(searchRows, row => row.appId, row => row.visible),
+  ['10', '30'], 'The grid must mirror only Steam-visible search rows.');
+assert.deepEqual(getWishlistSearchResultAppIds(searchRows, row => row.appId, () => false),
+  [], 'A Steam search with no matches must produce an empty grid.');
 
 
 // Wishlist controller composition and per-runtime state isolation.

@@ -15,7 +15,7 @@ for (const selector of ['.manual-highlight', '.highlight-check-btn', '#global_he
   assert.ok(source.includes(selector), 'Feature style selector must remain in the generated bundle: ' + selector);
 }
 assert.ok(source.startsWith('// ==UserScript=='), 'Userscript metadata must be at byte zero.');
-assert.match(source, /^\/\/ @version\s+5.58\s*$/m, 'Expected release version 5.58.');
+assert.match(source, /^\/\/ @version\s+5.59\s*$/m, 'Expected release version 5.58.');
 assert.ok(source.trimEnd().endsWith('})();'), 'Userscript IIFE must be closed.');
 assert.ok(source.includes('startRuntime();'), 'The bundled ESM runtime must be started.');
 assert.equal(source.split('GM_xmlhttpRequest({').length - 1, 1, 'Only metadata requests use GM_xmlhttpRequest; wishlist actions use native Steam controls.');
@@ -89,6 +89,12 @@ assert.ok(source.includes('margin-top: auto; padding-top: 3px;'), 'Wishlist foot
 assert.ok(!source.includes('sbe-wishlist-count'), 'Wishlist heading and item count must be omitted.');
 
 assert.ok(source.includes("getWishlistRows(document)"), 'Wishlist DOM adapters must be part of the generated bundle.');
+assert.ok(source.includes('getWishlistSearchInput(document)'), 'Wishlist grid must read Steam native search input state.');
+assert.ok(source.includes('getWishlistSearchResultAppIds(rows, getWishlistAppId'), 'Wishlist grid must mirror Steam native search results.');
+assert.ok(source.includes('isWishlistRowVisible(row'), 'Wishlist search must respect native row visibility.');
+assert.ok(source.includes("'compositionupdate', 'compositionend'"), 'Wishlist search must track Korean IME composition updates.');
+assert.ok(source.includes("attributeFilter: ['class', 'style', 'hidden', 'aria-hidden']"), 'Wishlist grid must react to native row visibility changes.');
+assert.ok(source.includes('hideNativeWishlistList();'), 'A re-created native wishlist list must be hidden before the next paint.');
 
 assert.ok(source.includes('createHighlightController({'), 'Runtime must use the isolated highlight controller.');
 assert.ok(source.includes('createGameLibraryController({'), 'Runtime must use the isolated game-library controller.');

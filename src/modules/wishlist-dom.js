@@ -2,7 +2,8 @@
 export function getWishlistRows(document) {
     const modernRows = Array.from(document.querySelectorAll('[data-rfd-draggable-id^="WishlistItem-"]'))
         .filter(item => item.querySelector('.as-note[data-appid]'));
-    if (modernRows.length) return modernRows;
+    const modernWishlistContainer = document.querySelector?.('[data-rfd-droppable-id="droppable"]');
+    if (modernRows.length || modernWishlistContainer) return modernRows;
     return Array.from(document.querySelectorAll('#wishlist_ctn .wishlist_row[data-app-id], #wishlist_ctn .wishlist_row[data-appid]'));
 }
 export function getWishlistAppId(row) {
